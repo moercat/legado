@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_library">本地藏书</string>
+    <string name="save_to_library">保存到本地藏书</string>
+    <string name="remove_from_library">从本地藏书移除</string>
+    <string name="remove_from_library_confirm">删除已保存的正文、目录和详情，并清理本书正文缓存；保留书架记录、分组和阅读进度。此后停止自动保存，可随时重新启用。</string>
+    <string name="saved_library_removed">已移除本地藏书并清理正文缓存</string>
+    <string name="saved_library_enabled">已启用保存；成功缓存的文字章节会自动加入本地藏书</string>
+    <string name="organize_local_chapters">整理本地目录</string>
+    <string name="organize_local_chapters_hint">只整理已经保存到本地的章节。勾选后删除，长按拖动排序，程序不会自动判断重复章节。</string>
+    <string name="organize_local_delete">删除选中</string>
+    <string name="organize_local_save">保存目录</string>
+    <string name="organize_local_empty">没有可整理的本地章节</string>
+    <string name="organize_local_delete_confirm">删除选中的本地章节？正文也会从本地藏书中移除。</string>
+    <string name="organize_local_saved">本地目录已保存</string>
+    <string name="organize_local_title_hint">章节标题</string>
+    <string name="organize_local_move">批量移动章节</string>
+    <string name="organize_local_move_hint">移动到第几章之前</string>
+</resources>

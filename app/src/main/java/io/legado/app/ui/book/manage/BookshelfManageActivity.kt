@@ -418,6 +418,10 @@ class BookshelfManageActivity :
     }
 
     private fun alertDelSelection() {
+        if (viewModel.groupId == BookGroup.IdSaved) {
+            alertRemoveSavedBooks(adapter.selection.toList())
+            return
+        }
         alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
             val checkBox = CheckBox(this@BookshelfManageActivity).apply {
                 setText(R.string.delete_book_file)
@@ -484,6 +488,10 @@ class BookshelfManageActivity :
     }
 
     override fun deleteBook(book: Book) {
+        if (viewModel.groupId == BookGroup.IdSaved) {
+            alertRemoveSavedBooks(listOf(book))
+            return
+        }
         alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
             var checkBox: CheckBox? = null
             if (book.isLocal) {
@@ -503,6 +511,13 @@ class BookshelfManageActivity :
                 }
                 viewModel.deleteBook(listOf(book), LocalConfig.deleteBookOriginal)
             }
+        }
+    }
+
+    private fun alertRemoveSavedBooks(books: List<Book>) {
+        alert(R.string.remove_from_library, R.string.remove_from_library_confirm) {
+            okButton { viewModel.removeSavedBooks(books) }
+            cancelButton()
         }
     }
 

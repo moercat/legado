@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="check_official_update">检查正式版更新</string>
+    <string name="official_update_channel">从腾讯云下载正式版，可与测试版并行安装</string>
+    <string name="check_test_update">检查测试版更新</string>
+    <string name="test_update_channel">从腾讯云下载测试版，可与正式版并行安装</string>
+</resources>

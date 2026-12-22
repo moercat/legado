@@ -297,7 +297,7 @@ object Debug {
         if (debugTimeMap[sourceUrl] != null && debugMessageMap[sourceUrl] != null) {
             val spendingTime = System.currentTimeMillis() - debugTimeMap[sourceUrl]!!
             debugTimeMap[sourceUrl] =
-                if (state == "校验成功" || state.startsWith("无法校验")) {
+                if (state.startsWith("校验成功") || state.startsWith("无法校验") || state.startsWith("需复查")) {
                     spendingTime
                 } else {
                     CheckSource.timeout + spendingTime

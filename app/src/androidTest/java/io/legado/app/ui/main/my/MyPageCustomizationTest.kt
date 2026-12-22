@@ -46,14 +46,15 @@ class MyPageCustomizationTest {
     private val savedLocal = LocalConfig.all
     private var scenario: ActivityScenario<MainActivity>? = null
     private var moreActivity: ConfigActivity? = null
-    private val defaults = setOf("check_update", "check_beta_update")
+    private val defaults = emptySet<String>()
 
     @Before fun setUp() {
         prefs.edit().remove(PreferKey.myMoreItems)
             .putBoolean(PreferKey.autoRefresh, false).putBoolean(PreferKey.autoCheckNewBackup, false)
             .putBoolean("autoUpdateVariant", false).putString(PreferKey.defaultHomePage, "my").commit()
         LocalConfig.edit().putBoolean("privacyPolicyOk", true)
-            .putLong("appVersionCode", appInfo.versionCode).putString("password", "").commit()
+            .putLong("appVersionCode", appInfo.versionCode).putString("password", "")
+            .putBoolean("sourceRepositoryDefaults:1", true).putBoolean("sourceRepositoryAutoRestored:3", true).commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitMain { it.isResumed && it.findPreference<Preference>("autoTaskManage")?.isVisible == true }
     }
@@ -77,16 +78,16 @@ class MyPageCustomizationTest {
 
         openPicker()
         for (key in listOf("autoTaskManage", PreferKey.autoTaskService, PreferKey.webService,
-            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "check_update")) choose(key)
+            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "about")) choose(key)
         screenshot("my-customization-picker")
         scenario!!.recreate()
         // The real native dialog must retain its unsaved checked items across recreation.
         onView(withText(android.R.string.ok)).inRoot(isDialog()).perform(click())
         val selected = setOf("autoTaskManage", PreferKey.autoTaskService, PreferKey.webService,
-            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "check_beta_update")
+            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "about")
         assertEquals(selected, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
         awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
-            it.findPreference<Preference>("check_update")!!.isVisible }
+            it.findPreference<Preference>("readRecord")!!.isVisible }
         assertEquals(webRunning, WebService.isRun)
         assertEquals(mcpRunning, McpService.isRun)
         assertEquals(scheduled, prefs.getBoolean(PreferKey.autoTaskService, false))
@@ -101,7 +102,7 @@ class MyPageCustomizationTest {
             assertNotNull(moreActivity)
             awaitMore { fragment ->
                 selected.all { fragment.findPreference<Preference>(it)?.isVisible == true } &&
-                    fragment.findPreference<Preference>("check_update")?.isVisible == false &&
+                    fragment.findPreference<Preference>("readRecord")?.isVisible == false &&
                     fragment.findPreference<Preference>("bookSourceManage")?.isVisible == false
             }
             screenshot("my-customization-more")
@@ -114,7 +115,7 @@ class MyPageCustomizationTest {
             }
             moreActivity = null
         } finally { instrumentation.removeMonitor(monitor) }
-        awaitMain { it.findPreference<Preference>("check_update")!!.isVisible }
+        awaitMain { it.findPreference<Preference>("readRecord")!!.isVisible }
         scenario!!.recreate()
         awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
     }
@@ -128,15 +129,38 @@ class MyPageCustomizationTest {
             }
             runBlocking(Dispatchers.IO) { Restore.restoreLocked(directory.absolutePath) }
             awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
-                it.findPreference<Preference>("check_beta_update")!!.isVisible }
+                it.findPreference<Preference>("fileManage")!!.isVisible }
             assertEquals(selected, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
             writePreferenceSnapshot(context, directory.absolutePath, "config") { putBoolean("enableReadRecord", true) }
             runBlocking(Dispatchers.IO) { Restore.restoreLocked(directory.absolutePath) }
             awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
-                !it.findPreference<Preference>("check_beta_update")!!.isVisible }
+                it.findPreference<Preference>("about")!!.isVisible }
             scenario!!.recreate()
             awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible }
         } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun testUpdateEntryExistsOnlyInAboutAndStaleMoreKeysAreRemoved() {
+        prefs.edit().putStringSet(PreferKey.myMoreItems, setOf("check_update", "check_beta_update")).commit()
+        scenario!!.recreate()
+        awaitMain { it.isResumed && it.findPreference<Preference>("about")?.isVisible == true }
+        scenario!!.onActivity { activity ->
+            val fragment = main(activity)
+            assertNull(fragment.findPreference<Preference>("check_update"))
+            assertNull(fragment.findPreference<Preference>("check_beta_update"))
+            val picker = fragment.findPreference<MultiSelectListPreference>(PreferKey.myMoreItems)!!
+            assertFalse(picker.entryValues.any { it.toString() in setOf("check_update", "check_beta_update") })
+            assertTrue(picker.values.isEmpty())
+        }
+        org.junit.Assume.assumeTrue(io.legado.app.help.update.AppUpdate.isTestChannel)
+        ActivityScenario.launch(io.legado.app.ui.about.AboutActivity::class.java).use { about ->
+            instrumentation.waitForIdleSync()
+            about.onActivity { activity ->
+                val fragment = activity.supportFragmentManager.findFragmentByTag("aboutFragment") as io.legado.app.ui.about.AboutFragment
+                assertNotNull(fragment.findPreference<Preference>("check_update"))
+                assertNotNull(fragment.findPreference<Preference>("check_beta_update"))
+            }
+        }
     }
 
     private fun main(activity: MainActivity): MyPreferenceFragment = activity.supportFragmentManager.fragments

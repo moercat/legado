@@ -11,6 +11,16 @@ import org.junit.Test
 class BookshelfGroupItemTest {
 
     @Test
+    fun savedCollectionUsesTheSameBookWithoutRemovingUserGroups() {
+        val books = listOf(book("saved", type = BookType.text or BookType.locallySaved, group = 1),
+            book("uncached", group = 1))
+        val items = buildBookshelfGroupItems(listOf(BookGroup(BookGroup.IdSaved, bookSort = 3),
+            BookGroup(1, bookSort = 3)), books)
+        assertEquals(listOf("saved"), urls(items[0]))
+        assertEquals(setOf("saved", "uncached"), urls(items[1]).toSet())
+    }
+
+    @Test
     fun selectsAtMostFourBooksUsingEachGroupSort() {
         val books = (1..5).reversed().map { index ->
             book("book-$index", group = 3, order = index)

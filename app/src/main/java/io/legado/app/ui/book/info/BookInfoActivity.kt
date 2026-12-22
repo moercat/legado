@@ -89,6 +89,7 @@ import io.legado.app.model.SourceCallBack
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.toc.TocActivityResult
+import io.legado.app.ui.book.local.LocalChapterOrganizerActivity
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.video.VideoPlayerActivity
@@ -317,6 +318,14 @@ class BookInfoActivity :
             } == true
         menu.findItem(R.id.menu_delete_alert)?.isChecked =
             LocalConfig.bookInfoDeleteAlert
+        val book = viewModel.bookData.value
+        menu.findItem(R.id.menu_saved_library)?.apply {
+            isVisible = viewModel.inBookshelf && book != null && !book.isLocal &&
+                book.type and BookType.allBookType == BookType.text
+            setTitle(if ((book?.type ?: 0) and BookType.locallySaved > 0) R.string.remove_from_library else R.string.save_to_library)
+        }
+        menu.findItem(R.id.menu_organize_local_chapters)?.isVisible =
+            book?.type?.let { it and BookType.locallySaved > 0 } == true
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -422,6 +431,19 @@ class BookInfoActivity :
                 }
             }
 
+            R.id.menu_saved_library -> viewModel.getBook()?.let { book ->
+                if (book.type and BookType.locallySaved > 0) {
+                    alert(R.string.remove_from_library, R.string.remove_from_library_confirm) {
+                        okButton { viewModel.removeSavedBook() }
+                        cancelButton()
+                    }
+                } else viewModel.enableSavedBook()
+            }
+            R.id.menu_organize_local_chapters -> viewModel.getBook(false)?.let { current ->
+                startActivity<LocalChapterOrganizerActivity> {
+                    putExtra("bookUrl", current.bookUrl)
+                }
+            }
             R.id.menu_clear_cache -> viewModel.getBook()?.let {
                     SourceCallBack.callBackBtn(this, SourceCallBack.CLICK_CLEAR_CACHE, viewModel.bookSource, it, null) {
                         viewModel.clearCache(it)

@@ -9,6 +9,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.DialogCheckSourceConfigBinding
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.CheckSource
+import io.legado.app.model.SourceCheckPreset
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
@@ -29,6 +30,8 @@ class CheckSourceConfig : BaseDialogFragment(R.layout.dialog_check_source_config
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.toolBar.setBackgroundColor(primaryColor)
+        binding.checkPresetQuick.setOnClickListener { applyPreset(SourceCheckPreset.QUICK) }
+        binding.checkPresetFull.setOnClickListener { applyPreset(SourceCheckPreset.FULL) }
         binding.run {
             fun disableInfoSection() {
                 checkInfo.isChecked = false
@@ -103,7 +106,7 @@ class CheckSourceConfig : BaseDialogFragment(R.layout.dialog_check_source_config
                         toastOnUi("${getString(R.string.timeout)}${getString(R.string.cannot_empty)}")
                         return@onClick
                     }
-                    text.toLong() <= minTimeout -> {
+                    (text.toLongOrNull() ?: 0L) <= minTimeout || (text.toLongOrNull() ?: 0L) > Long.MAX_VALUE / 1000 -> {
                         toastOnUi(
                             "${getString(R.string.timeout)}${getString(R.string.less_than)}${minTimeout}${
                                 getString(
@@ -127,5 +130,18 @@ class CheckSourceConfig : BaseDialogFragment(R.layout.dialog_check_source_config
                 dismiss()
             }
         }
+    }
+
+    private fun applyPreset(preset: SourceCheckPreset) = binding.run {
+        checkSourceTimeout.setText(preset.timeoutSeconds.toString())
+        checkDomain.isChecked = false
+        checkSearch.isChecked = true
+        checkDiscovery.isChecked = preset.discovery
+        checkInfo.isChecked = preset.reading
+        checkCategory.isChecked = preset.reading
+        checkContent.isChecked = preset.reading
+        checkInfo.isEnabled = true
+        checkCategory.isEnabled = preset.reading
+        checkContent.isEnabled = preset.reading
     }
 }

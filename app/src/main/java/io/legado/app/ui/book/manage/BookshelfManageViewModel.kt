@@ -14,6 +14,7 @@ import io.legado.app.data.entities.replaceBookAfterSourceChange
 import io.legado.app.data.entities.saveReadRecordSnapshot
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.addType
 import io.legado.app.help.book.installPersistentCover
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.networkCoverForPersistence
@@ -26,6 +27,8 @@ import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.model.SourceCallBack
+import io.legado.app.model.CacheBook
+import io.legado.app.model.ReadBook
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.externalFiles
@@ -171,6 +174,21 @@ class BookshelfManageViewModel(application: Application) : BaseViewModel(applica
         }.onSuccess {
             context.toastOnUi(R.string.clear_cache_success)
         }
+    }
+
+    fun removeSavedBooks(books: List<Book>) {
+        execute {
+            books.forEach { book ->
+                CacheBook.cacheBookMap.remove(book.bookUrl)?.stop()
+                BookHelp.removeSavedBook(book)
+                ReadBook.book?.takeIf { it.bookUrl == book.bookUrl }?.let {
+                    it.addType(BookType.saveDisabled)
+                    it.removeType(BookType.locallySaved)
+                    ReadBook.clearTextChapter()
+                }
+            }
+        }.onSuccess { context.toastOnUi(R.string.saved_library_removed) }
+            .onError { context.toastOnUi(it.localizedMessage) }
     }
 
     fun persistNetworkCovers(books: List<Book>) {

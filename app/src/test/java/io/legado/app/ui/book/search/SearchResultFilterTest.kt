@@ -7,6 +7,17 @@ import org.junit.Test
 
 class SearchResultFilterTest {
 
+    @Test fun `unrelated or hidden entries do not prevent searching more sources`() {
+        val books = listOf(
+            SearchBook(bookUrl = "name", name = "Dragon novel"),
+            SearchBook(bookUrl = "author", name = "Another book", author = "DRAGON"),
+            SearchBook(bookUrl = "hidden", name = "Dragon blocked"),
+            SearchBook(bookUrl = "unrelated", name = "Unrelated title"),
+        )
+        assertEquals(2, countUsefulSearchResults(books, "dragon", "blocked"))
+        assertEquals(0, countUsefulSearchResults(books, "missing", ""))
+    }
+
     @Test
     fun `filters confirmed fields as case-insensitive plain text`() {
         val books = listOf(

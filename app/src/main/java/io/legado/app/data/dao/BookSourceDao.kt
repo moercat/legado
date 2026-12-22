@@ -137,6 +137,18 @@ interface BookSourceDao {
     )
     fun flowGroupExplore(sourceGroup: String): Flow<List<BookSourcePart>>
 
+    @Query(
+        """select t2.* from book_sources_part as t2
+        where t2.enabledExplore = 1
+        and t2.hasExploreUrl = 1
+        and """ + NON_EMPTY_SOURCE_GROUP_CONDITION + """
+        """ + SOURCE_GROUP_MEMBERSHIP_FILTER + """
+        and (t2.bookSourceName like '%' || :searchKey || '%'
+            or t2.bookSourceUrl like '%' || :searchKey || '%')
+        order by t2.customOrder asc"""
+    )
+    fun flowGroupExplore(sourceGroup: String, searchKey: String): Flow<List<BookSourcePart>>
+
     @Query("select distinct bookSourceGroup from book_sources where trim(bookSourceGroup) <> ''")
     fun flowGroupsUnProcessed(): Flow<List<String>>
 

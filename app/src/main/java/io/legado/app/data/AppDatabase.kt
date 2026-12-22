@@ -16,6 +16,7 @@ import io.legado.app.data.dao.BookGroupDao
 import io.legado.app.data.dao.BookHighlightDao
 import io.legado.app.data.dao.BookMemoDao
 import io.legado.app.data.dao.BookSourceDao
+import io.legado.app.data.dao.BookSourceUsageDao
 import io.legado.app.data.dao.BookmarkDao
 import io.legado.app.data.dao.AutoTaskRuleDao
 import io.legado.app.data.dao.CacheDao
@@ -41,6 +42,7 @@ import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookHighlight
 import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.BookSourceUsage
 import io.legado.app.data.entities.BookSourceCheckState
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.Bookmark
@@ -77,7 +79,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 113,
+    version = 114,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -85,7 +87,7 @@ val appDb by lazy {
         RssStar::class, TxtTocRule::class, ReadRecord::class, HttpTTS::class, Cache::class,
         RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class,
         AutoTaskRule::class, BookHighlight::class, HighlightRule::class, BookSourceCheckState::class,
-        BookMemo::class],
+        BookMemo::class, BookSourceUsage::class],
     views = [BookSourcePart::class],
     autoMigrations = [
         AutoMigration(from = 43, to = 44),
@@ -149,7 +151,8 @@ val appDb by lazy {
         AutoMigration(from = 102, to = 103),
         AutoMigration(from = 103, to = 104),
         AutoMigration(from = 110, to = 111),
-        AutoMigration(from = 111, to = 112)
+        AutoMigration(from = 111, to = 112),
+        AutoMigration(from = 113, to = 114)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -161,6 +164,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val bookMemoDao: BookMemoDao
     abstract val highlightRuleDao: HighlightRuleDao
     abstract val bookSourceDao: BookSourceDao
+    abstract val bookSourceUsageDao: BookSourceUsageDao
     abstract val bookChapterDao: BookChapterDao
     abstract val replaceRuleDao: ReplaceRuleDao
     abstract val searchBookDao: SearchBookDao
@@ -222,6 +226,11 @@ abstract class AppDatabase : RoomDatabase() {
                     where not exists (select * from book_groups where groupId = ${BookGroup.IdLocal})
                 """.trimIndent()
                 db.execSQL(insertBookGroupLocalSql)
+                db.execSQL("""
+                    insert into book_groups(groupId, groupName, 'order', enableRefresh, show)
+                    select ${BookGroup.IdSaved}, '本地藏书', -11, 0, 1
+                    where not exists (select * from book_groups where groupId = ${BookGroup.IdSaved})
+                """.trimIndent())
                 @Language("sql")
                 val insertBookGroupMusicSql = """
                     insert into book_groups(groupId, groupName, 'order', show) 
@@ -250,13 +259,7 @@ abstract class AppDatabase : RoomDatabase() {
                     where not exists (select * from book_groups where groupId = ${BookGroup.IdVideo})
                     """.trimIndent()
                 db.execSQL(insertBookGroupVideoSql)
-                @Language("sql")
-                val insertBookGroupErrorSql = """
-                    insert into book_groups(groupId, groupName, 'order', show) 
-                    select ${BookGroup.IdError}, '更新失败', -1, 1
-                    where not exists (select * from book_groups where groupId = ${BookGroup.IdError})
-                """.trimIndent()
-                db.execSQL(insertBookGroupErrorSql)
+                db.execSQL("delete from book_groups where groupId = ${BookGroup.IdError}")
                 @Language("sql")
                 val upBookSourceLoginUiSql =
                     "update book_sources set loginUi = null where loginUi = 'null'"

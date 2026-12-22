@@ -23,7 +23,6 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.service.McpService
 import io.legado.app.service.AutoTaskScheduler
 import io.legado.app.service.WebService
-import io.legado.app.ui.about.checkAppUpdate
 import io.legado.app.ui.about.AboutActivity
 import io.legado.app.ui.about.ReadRecordActivity
 import io.legado.app.ui.autoTask.AutoTaskActivity
@@ -93,7 +92,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         fun showCustomization() = onDisplayPreferenceDialog(customization)
 
         private fun applyVisibility(group: PreferenceGroup = preferenceScreen) {
-            val moreItems = customization.values
+            val moreItems = customization.values.intersect(customization.entryValues.map { it.toString() }.toSet())
             repeat(group.preferenceCount) { index ->
                 val preference = group.getPreference(index)
                 if (preference is PreferenceGroup) {
@@ -103,7 +102,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 } else {
                     preference.isVisible = when (preference.key) {
                         PreferKey.myMoreItems -> false
-                        "myMore", "exit" -> !isMore
+                        "myMore" -> !isMore && moreItems.isNotEmpty()
+                        "exit" -> !isMore
                         else -> (preference.key in moreItems) == isMore
                     }
                 }
@@ -130,7 +130,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 dialogTitle = getString(R.string.my_more_items)
                 entries = available.map { it.title }.toTypedArray()
                 entryValues = available.map { it.key }.toTypedArray()
-                setDefaultValue(setOf("check_update", "check_beta_update"))
+                setDefaultValue(emptySet<String>())
                 isVisible = false
             }
             preferenceScreen.addPreference(customization)
@@ -197,7 +197,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             super.onResume()
             preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
             customization.values = preferenceManager.sharedPreferences?.getStringSet(PreferKey.myMoreItems,
-                setOf("check_update", "check_beta_update")).orEmpty()
+                emptySet()).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
             applyVisibility()
         }
 
@@ -213,7 +213,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             when (key) {
                 PreferKey.myMoreItems -> {
                     customization.values = sharedPreferences?.getStringSet(key,
-                        setOf("check_update", "check_beta_update")).orEmpty()
+                        emptySet()).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
                     applyVisibility()
                 }
                 PreferKey.webService -> {
@@ -234,11 +234,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
 
                 PreferKey.autoTaskService -> {
                     val appContext = requireContext().applicationContext
-                    if (appContext.getPrefBoolean(PreferKey.autoTaskService)) {
-                        Coroutine.async { AutoTaskScheduler.refresh(appContext) }
-                    } else {
-                        AutoTaskScheduler.cancelAll(appContext)
-                    }
+                    Coroutine.async { AutoTaskScheduler.refresh(appContext) }
                 }
 
                 "recordLog" -> LogUtils.upLevel()
@@ -248,8 +244,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         override fun onPreferenceTreeClick(preference: Preference): Boolean {
             when (preference.key) {
                 "myMore" -> startActivity<ConfigActivity> { putExtra("configTag", ConfigTag.MY_MORE) }
-                "check_update" -> checkAppUpdate()
-                "check_beta_update" -> checkAppUpdate(beta = true)
                 "bookSourceManage" -> startActivity<BookSourceActivity>()
                 "autoTaskManage" -> startActivity<AutoTaskActivity>()
                 "replaceManage" -> startActivity<ReplaceRuleActivity>()

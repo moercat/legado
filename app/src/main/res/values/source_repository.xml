@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_repository">规则订阅管理</string>
+    <string name="source_repository_summary">管理手动添加的书源、订阅源和规则订阅</string>
+    <string name="source_repository_connect">添加规则订阅</string>
+    <string name="source_repository_connected">已添加的规则订阅</string>
+    <string name="source_repository_choose_content">选择接入内容</string>
+    <string name="source_repository_choose_help">输入规则订阅地址后，可按需手动同步或开启自动更新。</string>
+    <string name="source_repository_sync_mode">同步方式</string>
+    <string name="source_repository_manual_help">默认只同步这一次。开启后每 24 小时更新，后续可在编辑中关闭。</string>
+    <string name="source_repository_books_scope">获取最近更新的 20 条书源，按地址和规则去重，不补抓历史。</string>
+    <string name="source_repository_book_collections_scope">获取最近更新的 3 个书源合集，并导入合集中的规则。</string>
+    <string name="source_repository_rss_scope">按需获取最近更新的 20 条订阅源；它们用于订阅内容，不参与小说搜索。</string>
+    <string name="source_repository_rss_collections_scope">按需获取最近更新的 3 个订阅源合集，合集中的有效规则一并导入。</string>
+    <string name="source_repository_help">这里仅管理你手动添加的规则订阅。精品源请从书源管理页的“精品源导入”进入。</string>
+    <string name="source_repository_scope">按更新时间只检查第一页：书源和订阅源各取最新 20 条，两类合集各取最新 3 个。合集中的规则一并导入，已有相同规则跳过，不翻页抓取历史。导入后可在对应管理页面检查可用性。</string>
+    <string name="source_repository_books">书源 · 用于搜索和阅读书籍</string>
+    <string name="source_repository_rss">订阅源 · 用于订阅内容</string>
+    <string name="source_repository_book_collections">书源合集 · 最新 3 个合集</string>
+    <string name="source_repository_rss_collections">订阅源合集 · 最新 3 个合集</string>
+    <string name="source_repository_home">打开订阅地址</string>
+    <string name="source_repository_start">接入并立即同步</string>
+    <string name="source_repository_sync_now">立即同步</string>
+    <string name="source_repository_result_empty">尚未同步，点「立即同步」获取规则</string>
+    <string name="source_repository_auto">启用后台自动同步（每 24 小时）</string>
+    <string name="source_repository_auto_state">每 %1$d 小时自动同步</string>
+    <string name="source_repository_manual_state">手动同步</string>
+    <string name="premium_source_sync">同步精品书源</string>
+    <string name="premium_source_import">精品源导入</string>
+    <string name="premium_source_sync_confirm">同步经过筛选的精品书源清单。按地址和规则识别更新及重复，同名的不同站点分别保留；实际可用性可能随源站变化。</string>
+    <string name="premium_source_syncing">正在同步精品书源…</string>
+    <string name="premium_source_sync_failed">精品书源同步失败：%1$s</string>
+</resources>

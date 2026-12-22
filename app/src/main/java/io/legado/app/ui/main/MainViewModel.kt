@@ -31,6 +31,7 @@ import io.legado.app.service.CacheBookService
 import io.legado.app.utils.onEachParallel
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.runCatchingCancellable
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -49,6 +50,8 @@ import java.util.concurrent.Executors
 import kotlin.collections.forEach
 import kotlin.math.min
 import io.legado.app.model.RuleUpdate
+import io.legado.app.model.BookSourceSubscription
+import io.legado.app.model.RssSourceSubscription
 import io.legado.app.model.SourceCallBack
 
 class MainViewModel(application: Application) : BaseViewModel(application) {
@@ -109,12 +112,27 @@ class MainViewModel(application: Application) : BaseViewModel(application) {
 
     fun ruleSubsUp() {
         execute {
+            io.legado.app.model.RuleSubscriptionSync.ensureDefaults()
             val ruleSubs = appDb.ruleSubDao.all
             for (ruleSub in ruleSubs) {
-                if (ruleSub.autoUpdate) {
-                    val checkResult = RuleUpdate.cacheSource(ruleSub)
-                    if(checkResult) {
-                        callback?.openImportUi(ruleSub.type, ruleSub.url)
+                if (ruleSub.autoUpdate && !io.legado.app.model.RuleSubscriptionPolicy.isRetired(ruleSub)) {
+                    runCatchingCancellable {
+                        val checkResult = if (ruleSub.type == 0 && ruleSub.silentUpdate) {
+                            BookSourceSubscription.sync(ruleSub)
+                            false
+                        } else if (ruleSub.type == 1 && ruleSub.silentUpdate) {
+                            RssSourceSubscription.sync(ruleSub)
+                            false
+                        } else {
+                            RuleUpdate.cacheSource(ruleSub)
+                        }
+                        if (checkResult) {
+                            callback?.openImportUi(ruleSub.type, ruleSub.url)
+                        }
+                    }.onFailure { error ->
+                        io.legado.app.model.RuleSubscriptionSync.record(ruleSub.id,
+                            "同步失败：${error.localizedMessage}")
+                        AppLog.put("规则订阅自动更新失败：${ruleSub.name}", error)
                     }
                 }
             }

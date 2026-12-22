@@ -32,11 +32,22 @@ import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.delay
 import splitties.init.appCtx
 import java.io.File
+import io.legado.app.help.update.AppUpdate
 
 class AboutFragment : PreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.about)
+        if (AppUpdate.isTencentChannel) {
+            findPreference<Preference>("check_update")?.apply {
+                setTitle(R.string.check_official_update)
+                setSummary(R.string.official_update_channel)
+            }
+            findPreference<Preference>("check_beta_update")?.apply {
+                setTitle(R.string.check_test_update)
+                setSummary(R.string.test_update_channel)
+            }
+        }
         findPreference<Preference>("update_log")?.summary =
             "${getString(R.string.version)} ${appInfo.versionName}"
     }

@@ -139,7 +139,8 @@ object SourceHelp {
     }
 
     fun insertBookSource(vararg bookSources: BookSource) {
-        val bookSourcesGroup = bookSources.groupBy {
+        val cleaned = BookSourceCleaning.clean(bookSources.toList())
+        val bookSourcesGroup = cleaned.sources.groupBy {
             is18Plus(it.bookSourceUrl)
         }
         bookSourcesGroup[true]?.forEach {

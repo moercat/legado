@@ -18,6 +18,7 @@ import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.source.requireSourceUrl
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.model.RuleUpdate
+import io.legado.app.model.RssSourceSubscription
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.isAbsUrl

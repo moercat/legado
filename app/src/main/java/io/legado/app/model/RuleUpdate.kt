@@ -14,6 +14,7 @@ import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.source.requireSourceUrl
 import io.legado.app.help.source.SourceHelp
+import io.legado.app.help.source.BookSourceCleaning
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import java.util.concurrent.ConcurrentHashMap
@@ -24,16 +25,15 @@ object RuleUpdate {
     val cacheReplaceRuleMap = ConcurrentHashMap<String, List<ReplaceRule>>()
 
     suspend fun cacheSource(ruleSub: RuleSub): Boolean {
+        if (RuleSubscriptionPolicy.isRetired(ruleSub)) return false
         val url = ruleSub.url
         val type = ruleSub.type
         val silentUpdate = ruleSub.silentUpdate
         val update = ruleSub.update
         val updateInterval = ruleSub.updateInterval
-        if (update + updateInterval * 3600 * 1000L > System.currentTimeMillis()) {
+        val now = System.currentTimeMillis()
+        if (update + updateInterval * 3600 * 1000L > now) {
             return false
-        } else {
-            ruleSub.update = System.currentTimeMillis()
-            appDb.ruleSubDao.update(ruleSub)
         }
         var upRules = false
         okHttpClient.newCallResponseBody {
@@ -51,17 +51,23 @@ object RuleUpdate {
                         throw NoStackTraceException("不是书源")
                     }
                     lists.forEach { list ->
-                        val localSource = appDb.bookSourceDao.getBookSourcePart(list.bookSourceUrl)
+                        val localSource = appDb.bookSourceDao.getBookSource(list.bookSourceUrl)
                         if (localSource == null || localSource.lastUpdateTime < list.lastUpdateTime) {
                             if (silentUpdate) {
-                                if (localSource != null) {
-                                    list.bookSourceGroup = localSource.bookSourceGroup
+                                val replacement = when {
+                                    localSource == null -> BookSourceCleaning.forImport(list)
+                                    BookSourceCleaning.sameRules(list, localSource) -> null
+                                    else -> BookSourceCleaning.preserveUserState(list, localSource)
                                 }
-                                SourceHelp.insertBookSource(list)
-                                upRules = true
+                                if (replacement != null) {
+                                    SourceHelp.insertBookSource(replacement)
+                                    upRules = true
+                                }
                             }
                             else {
                                 cacheBookSourceMap[url] = lists
+                                ruleSub.update = now
+                                appDb.ruleSubDao.update(ruleSub)
                                 return true
                             }
                         }
@@ -80,6 +86,8 @@ object RuleUpdate {
                             }
                             else {
                                 cacheRssSourceMap[url] = lists
+                                ruleSub.update = now
+                                appDb.ruleSubDao.update(ruleSub)
                                 return true
                             }
                         }
@@ -107,6 +115,8 @@ object RuleUpdate {
                             }
                             else {
                                 cacheReplaceRuleMap[url] = lists
+                                ruleSub.update = now
+                                appDb.ruleSubDao.update(ruleSub)
                                 return true
                             }
                         }
@@ -116,6 +126,8 @@ object RuleUpdate {
             if (upRules) {
                 ContentProcessor.upReplaceRules()
             }
+            ruleSub.update = now
+            appDb.ruleSubDao.update(ruleSub)
         }
         return false
     }

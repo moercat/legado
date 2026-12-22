@@ -38,6 +38,8 @@ try {
     // Keep source archives buildable when Git is unavailable.
 }
 def armOnly = project.findProperty("armOnly")?.toBoolean() ?: false
+def testUpdateUrl = project.findProperty('testUpdateUrl') ?: ''
+def formalUpdateUrl = project.findProperty('formalUpdateUrl') ?: ''
 
 android {
     compileSdk = compile_sdk_version
@@ -109,6 +111,8 @@ android {
     }
     buildTypes {
         release {
+            buildConfigField 'String', 'TEST_UPDATE_URL', '""'
+            buildConfigField 'String', 'FORMAL_UPDATE_URL', groovy.json.JsonOutput.toJson(formalUpdateUrl)
             if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.myConfig
             }
@@ -124,9 +128,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'cronet-proguard-rules.pro'
         }
         debug {
-            if (project.hasProperty("RELEASE_STORE_FILE")) {
-                signingConfig = signingConfigs.myConfig
-            }
+            buildConfigField 'String', 'TEST_UPDATE_URL', groovy.json.JsonOutput.toJson(testUpdateUrl)
+            buildConfigField 'String', 'FORMAL_UPDATE_URL', groovy.json.JsonOutput.toJson(formalUpdateUrl)
+            // Keep the established debug key even when building release in the same invocation.
             manifestPlaceholders.put("app_name", "@string/app_name")
 
             applicationIdSuffix '.debug'
@@ -203,6 +207,21 @@ android {
     }
     lint { //忽略string翻译缺失，后面需要翻译时去掉，todo
         disable 'MissingTranslation'
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def channel = variant.buildType == 'debug' ? 'test' : 'formal'
+        variant.outputs.each { output ->
+            if (project.hasProperty(channel + 'VersionCode')) {
+                output.versionCode.set(Integer.parseInt(project.property(channel + 'VersionCode').toString()))
+            }
+            if (project.hasProperty(channel + 'VersionName')) {
+                output.versionName.set(project.property(channel + 'VersionName').toString() +
+                        (variant.buildType == 'debug' ? 'debug' : ''))
+            }
+        }
     }
 }
 

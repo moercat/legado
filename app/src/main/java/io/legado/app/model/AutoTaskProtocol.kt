@@ -10,6 +10,7 @@ import io.legado.app.constant.NotificationId
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.replaceBookAfterSourceChange
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.update
@@ -230,11 +231,10 @@ object AutoTaskProtocol {
             WebBook.getChapterListAwait(bookSource, book).getOrThrow()
         }
         coroutineContext.ensureActive()
-        appDb.runInTransaction {
-            appDb.bookChapterDao.delByBook(book.bookUrl)
-            appDb.bookChapterDao.insert(*chapters.toTypedArray())
-            book.update()
-        }
+        // replaceBookAfterSourceChange keeps the same appDb.runInTransaction
+        // boundary while also preserving the local collection when the TOC
+        // changes during a background task.
+        replaceBookAfterSourceChange(book, book, chapters, clearActiveReader = false)
         coroutineContext.ensureActive()
         return chapters
     }

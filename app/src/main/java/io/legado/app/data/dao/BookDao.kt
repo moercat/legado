@@ -36,6 +36,7 @@ interface BookDao {
             BookGroup.IdNetNone -> flowNetNoGroup()
             BookGroup.IdLocalNone -> flowLocalNoGroup()
             BookGroup.IdVideo -> flowVideo()
+            BookGroup.IdSaved -> flowSaved()
             BookGroup.IdError -> flowUpdateError()
             else -> flowByUserGroup(groupId)
         }.map { list ->
@@ -45,10 +46,8 @@ interface BookDao {
 
     @Query(
         """
-        select * from books where type & ${BookType.text} > 0
-        and type & ${BookType.local} = 0
-        and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
-        and (select show from book_groups where groupId = ${BookGroup.IdNetNone}) != 1
+        select * from books where type & ${BookType.notShelf} = 0
+        and (coalesce((SELECT sum(groupId) FROM book_groups where groupId > 0), 0) & `group`) = 0
         """
     )
     fun flowRoot(): Flow<List<Book>>
@@ -78,6 +77,15 @@ interface BookDao {
 
     @Query("SELECT * FROM books WHERE type & ${BookType.local} > 0")
     fun flowLocal(): Flow<List<Book>>
+
+    @Query("SELECT * FROM books WHERE type & ${BookType.locallySaved} > 0")
+    fun flowSaved(): Flow<List<Book>>
+
+    @Query("UPDATE books SET type = (type | :enabled) & ~:disabled WHERE bookUrl IN (:bookUrls)")
+    fun changeFlags(bookUrls: List<String>, enabled: Int, disabled: Int)
+
+    @Query("UPDATE books SET type = type | ${BookType.locallySaved} WHERE bookUrl = :bookUrl AND type & ${BookType.notShelf} = 0 AND type & ${BookType.saveDisabled} = 0")
+    fun markLocallySaved(bookUrl: String)
 
     @Query(
         """

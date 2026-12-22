@@ -8,5 +8,11 @@ internal object SuppressSourceNavigation : CoroutineContext.Element,
     override val key: CoroutineContext.Key<*> get() = this
 }
 
+/** Import checks never request foreground login/captcha UI, regardless of reader preferences. */
+internal object NonInteractiveSourceCheck : CoroutineContext.Element,
+    CoroutineContext.Key<NonInteractiveSourceCheck> {
+    override val key: CoroutineContext.Key<*> get() = this
+}
+
 internal fun shouldSuppressSourceNavigation(enabled: Boolean, context: CoroutineContext): Boolean =
-    enabled && context[SuppressSourceNavigation] != null
+    context[NonInteractiveSourceCheck] != null || (enabled && context[SuppressSourceNavigation] != null)

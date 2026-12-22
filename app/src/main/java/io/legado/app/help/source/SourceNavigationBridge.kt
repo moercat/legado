@@ -9,7 +9,7 @@ import kotlin.coroutines.CoroutineContext
 
 /** WebView calls its Java bridge on a different thread from the rule's Rhino context. */
 internal fun BaseSource.withSourceNavigationContext(context: CoroutineContext): BaseSource {
-    if (context[SuppressSourceNavigation] == null) return this
+    if (context[SuppressSourceNavigation] == null && context[NonInteractiveSourceCheck] == null) return this
     val original = this
     return object : BaseSource by original {
         private fun allowed() = !shouldSuppressSourceNavigation(AppConfig.blockSourceNavigation, context)

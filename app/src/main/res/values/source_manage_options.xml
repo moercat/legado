@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_media_filter">书源内容类型</string>
+    <string name="explore_group_all">全部分组</string>
+    <string name="explore_type_all">全部</string>
+    <string name="explore_type_novel">小说</string>
+    <string name="explore_type_image">漫画</string>
+    <string name="explore_type_video">影视</string>
+    <string name="explore_type_audio">音频</string>
+    <string name="explore_type_file">文件</string>
+    <string name="explore_type_other">其他</string>
+    <string-array name="source_media_options">
+        <item>全部类型</item>
+        <item>小说 · 文本</item>
+        <item>图片 · 漫画</item>
+        <item>视频</item>
+        <item>音频 · 听书</item>
+        <item>文件 · 下载</item>
+        <item>其他类型</item>
+    </string-array>
+    <string name="source_check_pending">校验待检查书源</string>
+    <string name="source_check_none_pending">当前筛选中没有待检查的书源</string>
+    <string name="source_check_quick">快速筛选</string>
+    <string name="source_check_full">完整校验</string>
+    <string name="source_check_preset_hint">快速筛选：只校验搜索，单源最长 15 秒，通过不代表正文可读。完整校验：搜索、发现、详情、目录和正文，单源最长 60 秒。可继续自定义。</string>
+    <string name="source_check_scope">将校验当前范围的 %1$d 个书源；结果仅代表本次勾选的校验项。</string>
+    <string name="source_import_identical">规则相同，默认跳过重复导入</string>
+    <string name="source_import_changed_rules">规则有变化，但更新时间未增加；需手动选择覆盖</string>
+    <string name="source_import_old_failed">本机旧规则曾校验失败；新规则尚未验证，导入后请重新校验</string>
+    <string name="source_import_same_site">同站点同类型已有 %1$d 个源，其中 %2$d 个曾校验失败；不同接口保留，不按域名自动删除</string>
+    <string name="source_import_identity_conflict">同地址存在多份本机规则，请先将导入地址改为要覆盖的已有源地址</string>
+    <string name="source_import_batch_conflict">本次导入含同地址的不同规则，默认不选；手动选择其中一份</string>
+    <string name="source_import_batch_duplicate">本次导入的重复规则，默认跳过</string>
+    <string name="source_import_probe">导入前试读校验（已勾选）</string>
+    <string name="source_disable_failed">停用当前范围校验失败的源</string>
+    <string name="source_disable_failed_confirm">将停用当前范围内 %1$d 个已校验失败的源，保留规则与书架关联。失败可能由临时网络或登录问题引起，可随时重新启用。</string>
+    <string name="source_disable_failed_empty">当前范围没有已启用且校验失败的源</string>
+</resources>

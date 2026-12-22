@@ -34,6 +34,7 @@ import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.SourceSharePassphrase
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.source.SourceAffinity
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.sourceSharePassphraseButton
 import io.legado.app.lib.theme.primaryColor
@@ -41,6 +42,7 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.model.CheckSource
 import io.legado.app.model.Debug
 import io.legado.app.ui.association.ImportBookSourceDialog
+import io.legado.app.ui.association.confirmSyncPremiumSources
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.book.source.debug.BookSourceDebugActivity
@@ -124,6 +126,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     private var showCheckStatus = AppConfig.showSourceCheckStatus
     private var showBookshelfCount = AppConfig.showSourceBookshelfCount
     private var checkStatusFilter = 0
+    private var mediaCategory = BookSourceCategory.ALL
     private val checkStatuses = listOf("", BookSourceCheckState.NEEDS_CHECK,
         BookSourceCheckState.PASSED, BookSourceCheckState.FAILED,
         BookSourceCheckState.UNCHECKABLE)
@@ -182,6 +185,19 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         initSearchView()
         val savedSearch = savedInstanceState?.getString("sourceSearch")
         savedSearch?.let { searchView.setQuery(it, false) }
+        mediaCategory = BookSourceCategory.entries.getOrElse(savedInstanceState?.getInt("sourceMediaFilter") ?: 0) {
+            BookSourceCategory.ALL
+        }
+        binding.sourceMediaFilter.setSelection(mediaCategory.ordinal)
+        binding.sourceMediaFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val category = BookSourceCategory.entries.getOrElse(position) { BookSourceCategory.ALL }
+                if (category == mediaCategory) return
+                mediaCategory = category
+                upBookSource(searchView.query?.toString())
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         checkStatusFilter = if (showCheckStatus) {
             savedInstanceState?.getInt("checkStatusFilter")
                 ?.coerceIn(0, checkStatuses.lastIndex) ?: 0
@@ -215,6 +231,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("checkStatusFilter", checkStatusFilter)
+        outState.putInt("sourceMediaFilter", mediaCategory.ordinal)
         outState.putString("sourceSearch", searchView.query?.toString())
         super.onSaveInstanceState(outState)
     }
@@ -238,6 +255,21 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_disable_failed_sources -> {
+                val failed = adapter.getItems().filter { it.enabled && it.checkStatus == BookSourceCheckState.FAILED }
+                if (failed.isEmpty()) toastOnUi(R.string.source_disable_failed_empty)
+                else alert(titleResource = R.string.source_disable_failed) {
+                    setMessage(getString(R.string.source_disable_failed_confirm, failed.size))
+                    okButton { viewModel.disableSelection(failed) }
+                    cancelButton()
+                }
+            }
+            R.id.menu_check_pending_sources -> {
+                val pending = sourcesNeedingCheck(adapter.getItems())
+                if (pending.isEmpty()) toastOnUi(R.string.source_check_none_pending)
+                else checkSource(pending)
+            }
+            R.id.menu_sync_premium_source -> confirmSyncPremiumSources()
             R.id.menu_add_book_source -> startActivity<BookSourceEditActivity>()
             R.id.menu_add_js_source -> startActivity<JsSourceEditActivity>()
             R.id.menu_import_qr -> qrResult.launch()
@@ -264,6 +296,12 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
             R.id.menu_sort_auto -> {
                 item.isChecked = true
                 sort = BookSourceSort.Weight
+                upBookSource(searchView.query?.toString())
+            }
+
+            R.id.menu_sort_affinity -> {
+                item.isChecked = true
+                sort = BookSourceSort.Affinity
                 upBookSource(searchView.query?.toString())
             }
 
@@ -424,7 +462,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                 }
             }.map { sources ->
                 val state = if (showCheckStatus) checkStatuses[checkStatusFilter] else ""
-                sources.filter { state.isEmpty() || it.checkStatus == state }
+                filterBookSourceParts(sources, mediaCategory, state)
             }.map { data ->
                 hostMap.clear()
                 if (groupSourcesByDomain) {
@@ -434,6 +472,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                             .thenByDescending { it.lastUpdateTime })
                 } else if (sortAscending) {
                     when (sort) {
+                        BookSourceSort.Affinity -> SourceAffinity.order(data)
                         BookSourceSort.Weight -> data.sortedBy { it.weight }
                         BookSourceSort.Name -> data.sortedWith { o1, o2 ->
                             o1.bookSourceName.cnCompare(o2.bookSourceName)
@@ -454,6 +493,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     }
                 } else {
                     when (sort) {
+                        BookSourceSort.Affinity -> SourceAffinity.order(data).reversed()
                         BookSourceSort.Weight -> data.sortedByDescending { it.weight }
                         BookSourceSort.Name -> data.sortedWith { o1, o2 ->
                             o2.bookSourceName.cnCompare(o1.bookSourceName)
@@ -486,6 +526,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     override fun onResume() {
         super.onResume()
+        if (sort == BookSourceSort.Affinity) upBookSource(searchView.query?.toString())
         adapter.upResumed(true)
     }
 
@@ -603,11 +644,13 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     @SuppressLint("InflateParams")
-    private fun checkSource() {
+    private fun checkSource(targets: List<BookSourcePart>? = null) {
+        val selectItems = targets ?: adapter.selection
+        if (selectItems.isEmpty()) return
         val dialog = alert(titleResource = R.string.search_book_key) {
             val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "search word"
                 editView.setText(CheckSource.keyword)
+                editView.hint = getString(R.string.source_check_scope, selectItems.size)
             }
             customView { alertBinding.root }
             okButton {
@@ -616,11 +659,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
                     if (it.isNotEmpty()) {
                         CheckSource.keyword = it
                     }
-                }
-                val selectItems = adapter.selection
-                if (selectItems.isEmpty()) {
-                    keepScreenOn(false)
-                    return@okButton
                 }
                 val checkSessionId = Debug.tryStartCheckSession()
                 if (checkSessionId == null) {

@@ -441,6 +441,9 @@ data class Book(
      * 迁移旧的书籍的一些信息到新的书籍中
      */
     fun migrateTo(newBook: Book, toc: List<BookChapter>): Book {
+        // Local collection ownership belongs to the shelf book, not the replacement source.
+        val localCollectionFlags = BookType.notShelf or BookType.locallySaved or BookType.saveDisabled
+        newBook.type = (newBook.type and localCollectionFlags.inv()) or (type and localCollectionFlags)
         if (toc.isNotEmpty()) {
             newBook.durChapterIndex = BookHelp
                 .getDurChapter(durChapterIndex, durChapterTitle, toc, totalChapterNum)

@@ -18,8 +18,10 @@ import io.legado.app.help.http.decompressed
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.source.SourceHelp
+import io.legado.app.help.source.BookSourceCleaning
 import io.legado.app.model.ReadBook
 import io.legado.app.model.RuleUpdate
+import io.legado.app.model.BookSourceSubscription
 import io.legado.app.model.jsSource.JsSourceConfig
 import io.legado.app.utils.inputStream
 import io.legado.app.utils.isAbsUrl
@@ -31,6 +33,11 @@ import io.legado.app.utils.splitNotBlank
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.coroutineContext
 
 
@@ -68,6 +75,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     val successLiveData = MutableLiveData<Int>()
     val sourceUpdatePending = MutableLiveData(false)
     val importFinished = MutableLiveData(false)
+    val importSummary = MutableLiveData<String>()
     private var reimportBookUrl: String? = null
     private var reimportSourceUrl: String? = null
 
@@ -78,6 +86,8 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     val newSourceStatus = arrayListOf<Boolean>()
     val updateSourceStatus = arrayListOf<Boolean>()
     private val manualSelections = arrayListOf<Boolean?>()
+    private val importReviews = arrayListOf<BookSourceImportReview>()
+    private val importProbeResults = hashMapOf<Int, Pair<String, BookSourceImportProbeResult>>()
     private var importStarted = false
     var automaticSourceReplacement = AppConfig.importReplaceSource
         private set
@@ -135,15 +145,24 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             val keepGroup = AppConfig.importKeepGroup
             val keepEnable = AppConfig.importKeepEnable
             val selectSource = arrayListOf<BookSource>()
+            var clearedPublisherGroups = 0
             selectStatus.forEachIndexed { index, b ->
                 if (b && canImportSource(index)) {
-                    val source = allSources[index]
+                    val incoming = allSources[index]
+                    val source = incoming.let {
+                        val local = checkSources[index]?.let { part ->
+                            appDb.bookSourceDao.getBookSource(part.bookSourceUrl)
+                        }
+                        BookSourceCleaning.forImport(incoming, local, AppConfig.importKeepGroup)
+                    }
+                    if (checkSources[index] == null && !incoming.bookSourceGroup.isNullOrBlank() && source.bookSourceGroup.isNullOrBlank()) {
+                        clearedPublisherGroups++
+                    }
                     checkSources[index]?.let {
+                        // Retain the local primary key, including books' references to it.
+                        source.bookSourceUrl = it.bookSourceUrl
                         if (keepName) {
                             source.bookSourceName = it.bookSourceName
-                        }
-                        if (keepGroup) {
-                            source.bookSourceGroup = it.bookSourceGroup
                         }
                         if (keepEnable) {
                             source.enabled = it.enabled
@@ -174,6 +193,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                     selectSource.any { it.bookSourceUrl == url }
                 }?.let { appDb.bookSourceDao.getBookSource(it) }
                 withContext(Main) {
+                    importSummary.value = "共 ${allSources.size} 个，已导入 ${selectSource.size} 个；新增 ${newSourceStatus.count { it }}，更新 ${updateSourceStatus.count { it }}，重复 ${importReviews.count { it.identical || it.batchDuplicate }}，冲突 ${importReviews.count { it.ambiguousIdentity || it.batchConflict }}，已清理源分组 $clearedPublisherGroups 个"
                     val current = ReadBook.book
                     if (source != null && current != null && current.bookUrl == reimportBookUrl &&
                         current.origin == reimportSourceUrl) {
@@ -300,21 +320,21 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     ) {
         val savedManualSelections = manualSelections.toList()
         executeLazy {
-            allSources.map { source ->
-                val localSource = appDb.bookSourceDao.getBookSourcePart(source.bookSourceUrl)
-                val status = resolveImportBookSourceStatus(
-                    source.lastUpdateTime,
-                    localSource?.lastUpdateTime,
-                )
-                localSource to status
+            appDb.runInTransaction<List<BookSourceImportReview>> {
+                val index = BookSourceImportReviewIndex(appDb.bookSourceDao.all, appDb.bookSourceDao.allPart)
+                index.reviewAll(allSources)
             }
         }.onSuccess { comparisons ->
+            importReviews.clear()
+            importReviews.addAll(comparisons)
             checkSources.clear()
             selectStatus.clear()
             newSourceStatus.clear()
             updateSourceStatus.clear()
             manualSelections.clear()
-            comparisons.forEachIndexed { index, (localSource, status) ->
+            comparisons.forEachIndexed { index, review ->
+                val localSource = review.local
+                val status = review.status
                 val manualSelection = if (preserveManualSelections) {
                     savedManualSelections.getOrNull(index)
                 } else {
@@ -323,8 +343,8 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                 checkSources.add(localSource)
                 selectStatus.add(
                     canImportSource(index) &&
-                        resolveImportSourceSelection(status, manualSelection,
-                            selectExisting = reimportSourceUrl == allSources[index].bookSourceUrl)
+                        (manualSelection ?: (review.selectByDefault ||
+                            reimportSourceUrl == allSources[index].bookSourceUrl))
                 )
                 newSourceStatus.add(status.isNew)
                 updateSourceStatus.add(status.isUpdate)
@@ -343,6 +363,11 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     fun setSelection(index: Int, selected: Boolean) {
         if (index !in selectStatus.indices || index !in manualSelections.indices) return
         if (sourceUpdatePending.value == true || !canImportSource(index)) return
+        if (selected) {
+            val identity = BookSourceCleaning.identity(allSources[index].bookSourceUrl)
+            allSources.indices.filter { it != index && BookSourceCleaning.identity(allSources[it].bookSourceUrl) == identity }
+                .forEach { selectStatus[it] = false; manualSelections[it] = false }
+        }
         selectStatus[index] = selected
         manualSelections[index] = selected
     }
@@ -354,22 +379,25 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
             val rules = appDb.replaceRuleDao.findEnabledBySourceScope()
             val candidate = prepareBookSourceImportCandidate(source, selectedRules(index, rules))
             val activeSource = candidate.source(useSourceReplacement)
-            val localSource = appDb.bookSourceDao.getBookSourcePart(activeSource.bookSourceUrl)
-            val editedStatus = resolveImportBookSourceStatus(
-                activeSource.lastUpdateTime,
-                localSource?.lastUpdateTime,
-            )
-            Triple(candidate, localSource, editedStatus)
-        }.onSuccess { (candidate, localSource, editedStatus) ->
+            val reviews = appDb.runInTransaction<List<BookSourceImportReview>> {
+                BookSourceImportReviewIndex(appDb.bookSourceDao.all, appDb.bookSourceDao.allPart)
+                    .reviewAll(allSources.mapIndexed { at, existing -> if (at == index) activeSource else existing })
+            }
+            candidate to reviews
+        }.onSuccess { (candidate, reviews) ->
             if (index !in allSources.indices) return@onSuccess
+            importReviews.clear()
+            importReviews.addAll(reviews)
+            importProbeResults.remove(index)
             sourceCandidates[index] = candidate
             allSources[index] = candidate.source(useSourceReplacement)
-            checkSources[index] = localSource
-            selectStatus[index] = canImportSource(index) &&
-                resolveImportSourceSelection(editedStatus, manualSelections[index],
-                    selectExisting = reimportSourceUrl == allSources[index].bookSourceUrl)
-            newSourceStatus[index] = editedStatus.isNew
-            updateSourceStatus[index] = editedStatus.isUpdate
+            reviews.forEachIndexed { at, review ->
+                checkSources[at] = review.local
+                selectStatus[at] = canImportSource(at) &&
+                    (manualSelections[at] ?: (review.selectByDefault || reimportSourceUrl == allSources[at].bookSourceUrl))
+                newSourceStatus[at] = review.status.isNew
+                updateSourceStatus[at] = review.status.isUpdate
+            }
             successLiveData.value = allSources.size
         }.onError {
             errorLiveData.value = "ImportError:${it.localizedMessage}"
@@ -393,6 +421,7 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         val previousCandidates = sourceCandidates.toList()
         val previousIds = manualRuleIds.toMap()
         val previousMode = automaticSourceReplacement
+        importProbeResults.clear()
         automaticSourceReplacement = automatic
         fun restorePreviousState() {
             automaticSourceReplacement = previousMode
@@ -454,8 +483,50 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         (if (index >= 0) listOfNotNull(sourceCandidates.getOrNull(index)) else sourceCandidates)
             .flatMap { it.effectiveRuleIds }.distinct()
 
+    fun importReviewHint(index: Int): String? = importReviews.getOrNull(index)?.let { review ->
+        buildList {
+            importProbeResults[index]?.takeIf { it.first == allSources[index].checkContent() }?.second?.let {
+                add((if (it.passed) "试读通过：" else "试读未通过：") + it.detail)
+            }
+            when {
+                review.ambiguousIdentity -> add(context.getString(R.string.source_import_identity_conflict))
+                review.batchConflict -> add(context.getString(R.string.source_import_batch_conflict))
+                review.batchDuplicate -> add(context.getString(R.string.source_import_batch_duplicate))
+                review.identical -> add(context.getString(R.string.source_import_identical))
+                review.changedWithoutNewerTime -> add(context.getString(R.string.source_import_changed_rules))
+            }
+            if (review.failedLocal && importProbeResults[index]?.second?.passed != true) {
+                add(context.getString(R.string.source_import_old_failed))
+            }
+            if (review.sameSiteCount > 0) add(context.getString(R.string.source_import_same_site,
+                review.sameSiteCount, review.sameSiteFailed))
+        }.takeIf { it.isNotEmpty() }?.joinToString("\n")
+    }
+
+    fun probeSelectedImports() {
+        if (sourceUpdatePending.value == true || importFinished.value == true) return
+        val selected = allSources.indices.filter { selectStatus.getOrNull(it) == true && canImportSource(it) }
+            .map { it to allSources[it].copy() }
+        if (selected.isEmpty()) { errorLiveData.value = "请先勾选要校验的书源"; return }
+        sourceUpdatePending.value = true
+        executeLazy {
+            val gate = Semaphore(4)
+            coroutineScope { selected.map { (index, source) -> async {
+                gate.withPermit { Triple(index, source.checkContent(), probeBookSourceImport(source, io.legado.app.model.CheckSource.keyword)) }
+            } }.awaitAll() }
+        }.onSuccess { results ->
+            results.forEach { (index, revision, result) ->
+                importProbeResults[index] = revision to result
+                if (!result.passed) { selectStatus[index] = false; manualSelections[index] = false }
+            }
+            successLiveData.value = allSources.size
+        }.onError { errorLiveData.value = "试读校验失败：${it.localizedMessage}" }
+            .onFinally { sourceUpdatePending.value = false }.start()
+    }
+
     fun canImportSource(index: Int): Boolean =
-        sourceCandidates.getOrNull(index)?.canImport(useSourceReplacement) != false
+        sourceCandidates.getOrNull(index)?.canImport(useSourceReplacement) != false &&
+            importReviews.getOrNull(index)?.ambiguousIdentity != true
 
     fun originalSourceJson(index: Int): String? =
         sourceCandidates.getOrNull(index)?.originalJson

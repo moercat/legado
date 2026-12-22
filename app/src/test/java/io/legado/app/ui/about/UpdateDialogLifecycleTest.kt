@@ -20,11 +20,11 @@ class UpdateDialogLifecycleTest {
 
         assertGuardBeforeDialog(main, "supportFragmentManager.isStateSaved")
         assertGuardBeforeDialog(shared, "isAdded && !childFragmentManager.isStateSaved")
-        for (path in listOf("ui/about/AboutFragment.kt", "ui/main/my/MyFragment.kt")) {
-            val caller = projectFile("src/main/java/io/legado/app/$path").readText()
-            assertTrue(caller.contains("\"check_update\" -> checkAppUpdate()"))
-            assertTrue(caller.contains("\"check_beta_update\" -> checkAppUpdate(beta = true)"))
-        }
+        val about = projectFile("src/main/java/io/legado/app/ui/about/AboutFragment.kt").readText()
+        assertTrue(about.contains("\"check_update\" -> checkAppUpdate()"))
+        assertTrue(about.contains("\"check_beta_update\" -> checkAppUpdate(beta = true)"))
+        assertFalse(projectFile("src/main/res/xml/pref_main.xml").readText().contains("android:key=\"check_update\""))
+        assertFalse(projectFile("src/main/res/xml/pref_main.xml").readText().contains("android:key=\"check_beta_update\""))
     }
 
     @Test
@@ -112,7 +112,7 @@ class UpdateDialogLifecycleTest {
             "src/main/java/io/legado/app/ui/about/CheckAppUpdate.kt"
         ).readText()
         assertTrue(shared.contains("AppUpdate.checkBeta(lifecycleScope)"))
-        assertTrue(shared.contains("AppUpdate.gitHubUpdate.check(lifecycleScope)"))
+        assertTrue(shared.contains("AppUpdate.checkFormal(lifecycleScope)"))
         assertTrue(shared.contains("appCtx.toastOnUi(it.localizedMessage)"))
         assertFalse(shared.contains("getString(R.string.check_update)"))
         assertFalse(shared.contains("getString(R.string.check_beta_update)"))

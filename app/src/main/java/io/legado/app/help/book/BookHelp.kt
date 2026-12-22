@@ -6,6 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.script.rhino.runScriptWithContext
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
+import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -15,6 +16,7 @@ import io.legado.app.data.entities.getFolderName
 import io.legado.app.data.entities.isEpub
 import io.legado.app.help.config.AppConfig
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.model.CacheBook
 import io.legado.app.model.localBook.EpubFile
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.utils.ArchiveUtils
@@ -137,15 +139,44 @@ object BookHelp {
 
     val cachePath = FileUtils.getPath(downloadDir, cacheFolderName)
 
+    internal fun <T> withContentPublication(block: () -> T): T = contentSaveFence.exclusive(block)
+
     fun clearCache() {
+        SavedBookHelp.preserveShelf()
         FileUtils.delete(
             FileUtils.getPath(downloadDir, cacheFolderName)
         )
     }
 
     fun clearCache(book: Book) {
+        SavedBookHelp.preserve(book)
         val filePath = FileUtils.getPath(downloadDir, cacheFolderName, book.getFolderName())
         FileUtils.delete(filePath)
+    }
+
+    internal fun stageSavedBookSourceChange(
+        oldBook: Book?, newBook: Book, toc: List<BookChapter>,
+    ): SavedBookMigrationPlan? = contentSaveFence.exclusive {
+        oldBook ?: return@exclusive null
+        val stored = appDb.bookDao.getBook(oldBook.bookUrl) ?: oldBook
+        if (stored.type and BookType.saveDisabled != 0 || !stored.isOnLineTxt ||
+            !newBook.isOnLineTxt) return@exclusive null
+        SavedBookHelp.preserve(stored)
+        SavedBookHelp.stageSourceChange(stored, newBook, toc)
+    }
+
+    internal fun finishSavedBookSourceChange(plan: SavedBookMigrationPlan?, book: Book) {
+        plan ?: return
+        contentSaveFence.exclusive { plan.finish() }
+        SavedBookHelp.prepare(book)
+    }
+
+    fun removeSavedBook(book: Book) = contentSaveFence.exclusive {
+        SavedBookHelp.remove(book)
+        appDb.bookChapterDao.getChapterList(book.bookUrl).forEach { chapter ->
+            delContent(book, chapter)
+        }
+        FileUtils.delete(FileUtils.getPath(downloadDir, cacheFolderName, book.getFolderName()))
     }
 
     fun updateCacheFolder(oldBook: Book, newBook: Book) {
@@ -165,11 +196,31 @@ object BookHelp {
         FileUtils.move(oldFolderPath, newFolderPath)
     }
 
+    internal fun discardCachesAfterSavedMigration(
+        oldBook: Book?, newBook: Book, oldChapters: List<BookChapter>, newChapters: List<BookChapter>,
+    ) = contentSaveFence.exclusive {
+        val booksAndChapters = listOfNotNull(oldBook?.let { it to oldChapters }, newBook to newChapters)
+        booksAndChapters.forEach { (book, chapters) ->
+            chapters.forEach { chapter ->
+                val key = contentSaveKey(book, chapter)
+                val fileName = contentSaveFileName(book, chapter) ?: chapter.getFileName()
+                contentSaveFence.replace(key, chapter.getFileName()) {
+                    val file = downloadDir.getFile(cacheFolderName, book.getFolderName(), fileName)
+                    file.delete()
+                    File(file.path + ".reversed").delete()
+                }
+            }
+            CacheBook.invalidateChapters(book.bookUrl, chapters.map { it.index })
+            FileUtils.delete(FileUtils.getPath(downloadDir, cacheFolderName, book.getFolderName()))
+        }
+    }
+
     /**
      * 清除已删除书的缓存 解压缓存
      */
     suspend fun clearInvalidCache() {
         withContext(IO) {
+            SavedBookHelp.preserveShelf()
             val bookFolderNames = hashSetOf<String>()
             val originNames = hashSetOf<String>()
             val cleanupSnapshot = appDb.bookDao.getCacheCleanupSnapshot(
@@ -433,6 +484,7 @@ object BookHelp {
         }
         chapters.forEach {
             contentSaveFence.replace(it.token.key, it.chapter.getFileName()) {}
+            SavedBookHelp.saveChapter(book, it.chapter, it.content)
         }
         images.keys.forEach { src ->
             val path = getImage(book, src).absolutePath
@@ -464,6 +516,7 @@ object BookHelp {
         ).writeText(content)
         // A fresh download or a manual edit replaces the reversed cache.
         File(downloadDir.getFile(cacheFolderName, folderName, fileName).path + ".reversed").delete()
+        SavedBookHelp.saveChapter(book, bookChapter, content)
         if (book.isOnLineTxt && AppConfig.tocCountWords) {
             val wordCount = StringUtils.wordCountFormat(content.length)
             bookChapter.wordCount = wordCount
@@ -685,6 +738,24 @@ object BookHelp {
         val fileName = contentSaveFileName(book, bookChapter)
             ?: bookChapter.getFileName()
         return readContent(book, bookChapter, book.getFolderName(), fileName)
+    }
+
+    internal fun restoreSavedContent(book: Book, chapter: BookChapter, content: String) {
+        contentSaveFence.exclusive {
+            val stored = appDb.bookDao.getBook(book.bookUrl) ?: return@exclusive
+            if (stored.isNotShelf || stored.type and BookType.saveDisabled > 0) {
+                return@exclusive
+            }
+            if (getContent(book, chapter).isNullOrEmpty()) {
+                FileUtils.createFileIfNotExist(downloadDir, cacheFolderName,
+                    book.getFolderName(), contentSaveFileName(book, chapter)
+                        ?: chapter.getFileName()).writeText(content)
+            }
+        }
+    }
+
+    internal fun preserveCachedContent(book: Book, chapter: BookChapter) = contentSaveFence.exclusive {
+        getContent(book, chapter)?.let { SavedBookHelp.saveChapter(book, chapter, it) }
     }
 
     internal fun getContent(
@@ -920,7 +991,7 @@ private val regexA by lazy {
     "\\s".toRegex()
 }
 
-private fun getChapterNum(chapterName: String?): Int {
+internal fun getChapterNum(chapterName: String?): Int {
     chapterName ?: return -1
     val chapterName1 = StringUtils.fullToHalf(chapterName).replace(regexA, "")
     return StringUtils.stringToInt(
@@ -949,7 +1020,7 @@ private val regexC by lazy {
     "(?!^)(?:[〖【《〔\\[{(][^〖【《〔\\[{()〕》】〗\\]}]+)?[)〕》】〗\\]}]$|^[〖【《〔\\[{(](?:[^〖【《〔\\[{()〕》】〗\\]}]+[〕》】〗\\]})])?(?!$)".toRegex()
 }
 
-private fun getPureChapterName(chapterName: String?): String {
+internal fun getPureChapterName(chapterName: String?): String {
     return if (chapterName == null) "" else StringUtils.fullToHalf(chapterName)
         .replace(regexA, "")
         .replace(regexB, "")

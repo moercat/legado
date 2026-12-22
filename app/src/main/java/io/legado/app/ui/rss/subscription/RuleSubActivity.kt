@@ -6,9 +6,11 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isGone
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.activity.viewModels
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
@@ -21,6 +23,8 @@ import io.legado.app.ui.association.ImportBookSourceDialog
 import io.legado.app.ui.association.ImportReplaceRuleDialog
 import io.legado.app.ui.association.ImportRssSourceDialog
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
+import io.legado.app.service.AutoTaskScheduler
+import io.legado.app.model.RuleSubscriptionSync
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
@@ -40,10 +44,22 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
 
     override val binding by viewBinding(ActivityRuleSubBinding::inflate)
     private val adapter by lazy { RuleSubAdapter(this, this) }
+    private val syncModel by viewModels<RuleSubSyncViewModel>()
+    private var subscriptionEditor: AlertDialog? = null
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         initView()
         initData()
+        syncModel.message.observe(this) {
+            binding.tvSyncResult.text = it
+            binding.tvSyncResult.isGone = false
+            adapter.notifyDataSetChanged()
+        }
+        syncModel.busy.observe(this) {
+            binding.progressSync.isGone = !it
+            adapter.syncing = it
+            adapter.notifyDataSetChanged()
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -69,8 +85,11 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
         ItemTouchHelper(itemTouchCallback).attachToRecyclerView(binding.recyclerView)
     }
 
+    override fun syncSubscription(ruleSub: RuleSub) = syncModel.sync(ruleSub)
+
     private fun initData() {
         lifecycleScope.launch {
+            withContext(IO) { RuleSubscriptionSync.ensureDefaults() }
             appDb.ruleSubDao.flowAll().catch {
                 AppLog.put("规则订阅界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(IO).conflate().collect {
@@ -81,6 +100,11 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
     }
 
     override fun openSubscription(ruleSub: RuleSub) {
+        if (ruleSub.type == 0 && ruleSub.url.removeSuffix("/") ==
+            io.legado.app.model.SourceRepositoryDefaults.premiumBooksUrl.removeSuffix("/")) {
+            syncSubscription(ruleSub)
+            return
+        }
         when (ruleSub.type) {
             0 -> showDialogFragment(
                 ImportBookSourceDialog(ruleSub.url)
@@ -96,7 +120,8 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
 
     @SuppressLint("SetTextI18n")
     override fun editSubscription(ruleSub: RuleSub) {
-        alert(R.string.rule_subscription) {
+        if (subscriptionEditor?.isShowing == true) return
+        subscriptionEditor = alert(R.string.rule_subscription) {
             val alertBinding = DialogRuleSubEditBinding.inflate(layoutInflater).apply {
                 if (ruleSub.type !in 0..<spType.count) {
                     ruleSub.type = 0
@@ -144,6 +169,7 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
                     ruleSub.type = alertBinding.spType.selectedItemPosition
                     ruleSub.name = alertBinding.etName.text?.toString() ?: ""
                     ruleSub.url = alertBinding.etUrl.text?.toString() ?: ""
+                    ruleSub.url = ruleSub.url.trim()
                     ruleSub.autoUpdate = alertBinding.autoUpdate.isChecked
                     ruleSub.silentUpdate = alertBinding.silentUpdate.isChecked
                     val intervalText = alertBinding.etUpdateInterval.text?.toString()
@@ -152,6 +178,7 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
                     } else {
                         intervalText.toIntOrNull() ?: 0
                     }
+                    if (ruleSub.autoUpdate) ruleSub.updateInterval = ruleSub.updateInterval.coerceAtLeast(1)
                     if (ruleSub.url.isBlank()) {
                         toastOnUi(getString(R.string.null_url))
                         return@launch
@@ -163,8 +190,14 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
                         toastOnUi("${getString(R.string.url_already)}(${rs.name})")
                         return@launch
                     }
-                    withContext(IO) {
-                        appDb.ruleSubDao.insert(ruleSub)
+                    val firstImport = withContext(IO) {
+                        val firstImport = appDb.ruleSubDao.findById(ruleSub.id) == null
+                        appDb.ruleSubDao.insert(ruleSub.copy(update = if (firstImport) 0 else ruleSub.update))
+                        AutoTaskScheduler.refresh(this@RuleSubActivity)
+                        firstImport
+                    }
+                    if (firstImport && ruleSub.type in 0..1 && ruleSub.silentUpdate) {
+                        syncModel.sync(ruleSub)
                     }
                 }
             }
@@ -172,15 +205,23 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
         }
     }
 
+    override fun onDestroy() {
+        subscriptionEditor?.dismiss()
+        subscriptionEditor = null
+        super.onDestroy()
+    }
+
     override fun delSubscription(ruleSub: RuleSub) {
         lifecycleScope.launch(IO) {
             appDb.ruleSubDao.delete(ruleSub)
+            AutoTaskScheduler.refresh(this@RuleSubActivity)
         }
     }
 
     override fun updateSourceSub(vararg ruleSub: RuleSub) {
         lifecycleScope.launch(IO) {
             appDb.ruleSubDao.update(*ruleSub)
+            AutoTaskScheduler.refresh(this@RuleSubActivity)
         }
     }
 
@@ -191,6 +232,7 @@ class RuleSubActivity : BaseActivity<ActivityRuleSubBinding>(),
                 ruleSub.customOrder = index + 1
             }
             appDb.ruleSubDao.update(*sourceSubs.toTypedArray())
+            AutoTaskScheduler.refresh(this@RuleSubActivity)
         }
     }
 

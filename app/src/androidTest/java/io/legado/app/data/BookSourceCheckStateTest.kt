@@ -2,7 +2,6 @@ package io.legado.app.data
 
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.data.entities.BookSource
@@ -21,8 +20,7 @@ class BookSourceCheckStateTest {
     private val name = "source-check-${UUID.randomUUID()}"
     private var database: AppDatabase? = null
     @get:Rule val helper = MigrationTestHelper(
-        InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java.canonicalName,
-        FrameworkSQLiteOpenHelperFactory(),
+        InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java,
     )
 
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, name)
@@ -32,6 +30,26 @@ class BookSourceCheckStateTest {
     @After fun cleanUp() {
         database?.close()
         context.deleteDatabase(name)
+    }
+
+    @Test fun upgradeFrom113KeepsRulesAndAddsPersistentUsageWithCascadeDeletion() {
+        helper.createDatabase(name, 113).use { legacy ->
+            legacy.execSQL("""INSERT INTO book_sources(bookSourceUrl, bookSourceName, bookSourceType,
+                lastUpdateTime, respondTime, weight) VALUES('https://affinity-old', 'Old affinity source', 0, 0, 0, 0)""")
+            legacy.execSQL("""INSERT INTO book_source_check_states(bookSourceUrl, revision, sourceRevision, status, checkedAt, detail)
+                VALUES('https://affinity-old', 'check-1', 'rules-1', 'PASSED', 10, '')""")
+        }
+        val db = open()
+        assertEquals("Old affinity source", db.bookSourceDao.getBookSource("https://affinity-old")!!.bookSourceName)
+        assertTrue(db.bookSourceUsageDao.current().isEmpty())
+        db.bookSourceUsageDao.save(io.legado.app.data.entities.BookSourceUsage(
+            "https://affinity-old", "rules-1", searchScore = 8.0, contentScore = 24.0,
+            lastSearchAt = 20, lastContentAt = 30))
+        db.close()
+        val reopened = open()
+        assertEquals(24.0, reopened.bookSourceUsageDao.current().single().contentScore, 0.001)
+        reopened.bookSourceDao.delete("https://affinity-old")
+        assertNull(reopened.bookSourceUsageDao.get("https://affinity-old"))
     }
 
     @Test fun completedAndInterruptedEntriesSurviveDatabaseReopen() {

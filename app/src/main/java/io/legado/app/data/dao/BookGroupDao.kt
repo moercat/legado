@@ -20,39 +20,22 @@ interface BookGroupDao {
     @Query("select * from book_groups where groupName = :groupName")
     fun getByName(groupName: String): BookGroup?
 
-    @Query("SELECT * FROM book_groups ORDER BY `order`")
+    @Query("SELECT * FROM book_groups WHERE groupId NOT IN (-2, -3, -4, -5, -6, -11) ORDER BY `order`")
     fun flowAll(): Flow<List<BookGroup>>
 
     @get:Query(
         """
-        with const as (SELECT sum(groupId) sumGroupId FROM book_groups where groupId > 0)
-        SELECT book_groups.* FROM book_groups join const 
+        SELECT book_groups.* FROM book_groups
         where show > 0 
+        and groupId not in (-2, -3, -4, -5, -6, -11)
         and (
-            (groupId >= 0  and exists (select 1 from books where `group` & book_groups.groupId > 0))
+            (groupId >= 0 and exists (select 1 from books where `group` & book_groups.groupId > 0
+                and type & ${BookType.notShelf} = 0))
             or groupId = -1
-            or (groupId = -2 and exists (select 1 from books where type & ${BookType.local} > 0))
-            or (groupId = -3 and exists (select 1 from books where type & ${BookType.audio} > 0))
-            or (groupId = -6 and exists (select 1 from books where type & ${BookType.video} > 0))
-            or (groupId = -11 and exists (select 1 from books where type & ${BookType.updateError} > 0))
-            or (groupId = -4 
-                and exists (
-                    select 1 from books 
-                    where type & ${BookType.audio} = 0
-                    and type & ${BookType.video} = 0
-                    and type & ${BookType.local} = 0
-                    and const.sumGroupId & `group` = 0
-                )
-            )
-            or (groupId = -5
-                and exists (
-                    select 1 from books 
-                    where type & ${BookType.audio} = 0
-                    and type & ${BookType.video} = 0
-                    and type & ${BookType.local} > 0
-                    and const.sumGroupId & `group` = 0
-                )
-            )
+            or (groupId = ${BookGroup.IdSaved} and exists (
+                select 1 from books where type & ${BookType.locallySaved} > 0
+                and type & ${BookType.notShelf} = 0
+            ))
         )
         ORDER BY `order`"""
     )

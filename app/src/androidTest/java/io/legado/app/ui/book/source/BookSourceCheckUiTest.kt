@@ -169,6 +169,21 @@ class BookSourceCheckUiTest {
         }
     }
 
+    @Test fun mediaFilterSeparatesNovelImageAndVideoAndSurvivesRecreation() {
+        appDb.bookSourceDao.insert(*sources.mapIndexed { index, source -> source.copy(
+            bookSourceGroup = group, bookSourceType = listOf(0, 2, 4)[index]) }.toTypedArray())
+        scenario!!.onActivity { it.findViewById<SearchView>(R.id.search_view).setQuery("group:$group", false) }
+        awaitItems(sources.map { it.bookSourceUrl })
+        scenario!!.onActivity { it.findViewById<Spinner>(R.id.source_media_filter).setSelection(2) }
+        awaitItems(listOf(sources[1].bookSourceUrl))
+        scenario!!.recreate()
+        awaitItems(listOf(sources[1].bookSourceUrl))
+        scenario!!.onActivity { it.findViewById<Spinner>(R.id.source_media_filter).setSelection(3) }
+        awaitItems(listOf(sources[2].bookSourceUrl))
+        scenario!!.onActivity { it.findViewById<Spinner>(R.id.source_media_filter).setSelection(1) }
+        awaitItems(listOf(sources[0].bookSourceUrl))
+    }
+
     private fun awaitBookshelfCounts(vararg expected: Int) = waitUntil {
         var matches = false
         scenario!!.onActivity { activity ->
@@ -311,7 +326,7 @@ class BookSourceCheckUiTest {
         }
     }
 
-    @Test fun realServicePersistsFailureAndSuccessWithoutChangingGroups() = runBlocking {
+    @Test fun realServicePersistsFailureAndNoChecksNeedsReviewWithoutChangingGroups() = runBlocking {
         CheckSource.checkDomain = false
         CheckSource.checkDiscovery = false
         CheckSource.checkInfo = false
@@ -330,10 +345,10 @@ class BookSourceCheckUiTest {
         session = Debug.tryStartCheckSession()!!
         CheckSource.start(context, listOf(dao.getBookSourcePart(url)!!), session)
         waitUntil { !Debug.isChecking(session) }
-        assertEquals("PASSED", dao.getCheckState(url)!!.status)
+        assertEquals("UNCHECKABLE", dao.getCheckState(url)!!.status)
     }
 
-    @Test fun nonHttpDomainIsUncheckableAfterOtherChecksPass() = runBlocking {
+    @Test fun nonHttpIdentifierDoesNotVetoSuccessfulScriptSearch() = runBlocking {
         val source = BookSource(
             bookSourceUrl = "local://check-$id",
             bookSourceName = "Local check fixture",
@@ -353,7 +368,7 @@ class BookSourceCheckUiTest {
             val session = Debug.tryStartCheckSession()!!
             CheckSource.start(context, listOf(dao.getBookSourcePart(source.bookSourceUrl)!!), session)
             waitUntil { !Debug.isChecking(session) }
-            assertEquals("UNCHECKABLE", dao.getCheckState(source.bookSourceUrl)!!.status)
+            assertEquals("PASSED", dao.getCheckState(source.bookSourceUrl)!!.status)
             assertEquals(source.bookSourceGroup, dao.getBookSource(source.bookSourceUrl)!!.bookSourceGroup)
             assertEquals(source.bookSourceComment, dao.getBookSource(source.bookSourceUrl)!!.bookSourceComment)
             source.mainJs = "function search(key, page) { return []; }"
@@ -361,7 +376,7 @@ class BookSourceCheckUiTest {
             val failedSession = Debug.tryStartCheckSession()!!
             CheckSource.start(context, listOf(dao.getBookSourcePart(source.bookSourceUrl)!!), failedSession)
             waitUntil { !Debug.isChecking(failedSession) }
-            assertEquals("FAILED", dao.getCheckState(source.bookSourceUrl)!!.status)
+            assertEquals("UNCHECKABLE", dao.getCheckState(source.bookSourceUrl)!!.status)
         } finally {
             dao.delete(source)
         }

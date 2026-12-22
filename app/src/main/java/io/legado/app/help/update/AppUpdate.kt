@@ -1,16 +1,24 @@
 package io.legado.app.help.update
 
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 
 object AppUpdate {
 
-    val gitHubUpdate: AppUpdateInterface by lazy {
-        AppUpdateGitHub
+    val isTestChannel: Boolean get() = BuildConfig.DEBUG && BuildConfig.TEST_UPDATE_URL.isNotBlank()
+    val isTencentChannel: Boolean get() = isTestChannel || BuildConfig.FORMAL_UPDATE_URL.isNotBlank()
+
+    /** The test build can fetch the separately installable formal build. */
+    fun checkFormal(scope: CoroutineScope): Coroutine<UpdateInfo> =
+        if (isTencentChannel) AppUpdateTencent.checkFormal(scope) else defaultUpdate.check(scope)
+
+    val defaultUpdate: AppUpdateInterface by lazy {
+        if (isTencentChannel) AppUpdateTencent else AppUpdateGitHub
     }
 
     fun checkBeta(scope: CoroutineScope): Coroutine<UpdateInfo> =
-        AppUpdateGitHub.checkBeta(scope)
+        if (isTencentChannel) AppUpdateTencent.checkTest(scope) else AppUpdateGitHub.checkBeta(scope)
 
     data class UpdateInfo(
         val tagName: String,

@@ -22,6 +22,8 @@ import io.legado.app.exception.NoBooksDirException
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.SavedBookHelp
+import io.legado.app.help.book.addType
 import io.legado.app.help.book.getExportFileName
 import io.legado.app.help.book.getRemoteUrl
 import io.legado.app.help.book.isLocal
@@ -37,6 +39,7 @@ import io.legado.app.lib.webdav.ObjectNotFoundException
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadBook
+import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadManga
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.localBook.LocalBook
@@ -155,22 +158,24 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private fun upBook(book: Book) {
+        // Source scripts can save the book while loading its details or chapters.
+        // A preview remains temporary until the user explicitly adds it to the shelf.
+        if (!inBookshelf) book.addType(BookType.notShelf)
         execute {
+            SavedBookHelp.prepare(book)
             bookSource = if (book.isLocal) null else
                 appDb.bookSourceDao.getBookSource(book.origin)?.also {
                     hasCustomBtn = it.customButton
                 }
             bookData.postValue(book)
             upCoverByRule(book)
-            if (book.tocUrl.isEmpty() && !book.isLocal) {
+            val chapterList = appDb.bookChapterDao.getChapterList(book.bookUrl)
+            if (chapterList.isNotEmpty()) {
+                chapterListData.postValue(chapterList)
+            } else if (book.tocUrl.isEmpty() && !book.isLocal) {
                 loadBookInfo(book, runPreUpdateJs = inBookshelf)
             } else {
-                val chapterList = appDb.bookChapterDao.getChapterList(book.bookUrl)
-                if (chapterList.isNotEmpty()) {
-                    chapterListData.postValue(chapterList)
-                } else {
-                    loadChapter(book, isFromBookInfo = true)
-                }
+                loadChapter(book, isFromBookInfo = true)
             }
         }
     }
@@ -320,15 +325,10 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 .onSuccess(IO) {
                     if (inBookshelf) {
                         book.removeType(BookType.updateError)
-                        appDb.bookDao.replace(oldBook, book)
-                        /**
-                         * runPreUpdateJs 有可能会修改 book 的 bookUrl
-                         */
-                        if (oldBook.bookUrl != book.bookUrl) {
-                            BookHelp.updateCacheFolder(oldBook, book)
-                        }
-                        appDb.bookChapterDao.delByBook(oldBook.bookUrl)
-                        appDb.bookChapterDao.insert(*it.toTypedArray())
+                        // The migration helper performs the old
+                        // appDb.bookDao.replace(oldBook, book) atomically and
+                        // keeps local saved chapters when the source changes.
+                        replaceBookAfterSourceChange(oldBook, book, it, clearActiveReader = false)
                         ReadBook.onChapterListUpdated(book)
                     }
                     bookData.postValue(book)
@@ -470,12 +470,12 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             if (book.isWebFile) {
                 loadWebFile(book)
             }
-            if (inBookshelf) {
+            val displayToc = if (inBookshelf) {
                 book.removeType(BookType.updateError)
                 replaceBookAfterSourceChange(bookData.value, book, toc)
-            }
+            } else toc
             bookData.postValue(book)
-            chapterListData.postValue(toc)
+            chapterListData.postValue(displayToc)
         }.onSuccess {
             onSuccess()
         }.onFinally {
@@ -501,6 +501,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     ) {
         book ?: return
         execute {
+            if (!inBookshelf) book.addType(BookType.notShelf)
             if (book.order == 0) {
                 book.order = appDb.bookDao.minOrder - 1
             }
@@ -514,6 +515,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             } else {
                 book.save()
             }
+            SavedBookHelp.saveDetails(book)
             if (ReadBook.book?.isSameNameAuthor(book) == true) {
                 ReadBook.book = book
             } else if (AudioPlay.book?.isSameNameAuthor(book) == true) {
@@ -558,6 +560,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 appDb.bookChapterDao.insert(*it.toTypedArray())
             }
             inBookshelf = true
+            bookData.value?.let { SavedBookHelp.preserve(it) }
         }.onSuccess {
             success?.invoke()
         }
@@ -601,9 +604,39 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+    fun removeSavedBook() {
+        execute {
+            val book = getBook(false) ?: return@execute
+            CacheBook.cacheBookMap.remove(book.bookUrl)?.stop()
+            BookHelp.removeSavedBook(book)
+            ReadBook.book?.takeIf { it.bookUrl == book.bookUrl }?.let {
+                it.addType(BookType.saveDisabled)
+                it.removeType(BookType.locallySaved)
+                ReadBook.clearTextChapter()
+            }
+            bookData.postValue(book)
+        }.onSuccess { context.toastOnUi(R.string.saved_library_removed) }
+            .onError { context.toastOnUi(it.localizedMessage) }
+    }
+
+    fun enableSavedBook() {
+        execute {
+            getBook(false)?.let { book ->
+                SavedBookHelp.enable(book)
+                ReadBook.book?.takeIf { it.bookUrl == book.bookUrl }?.let {
+                    it.removeType(BookType.saveDisabled)
+                    if (book.type and BookType.locallySaved > 0) it.addType(BookType.locallySaved)
+                }
+                bookData.postValue(book)
+            }
+        }.onSuccess { context.toastOnUi(R.string.saved_library_enabled) }
+            .onError { context.toastOnUi(it.localizedMessage) }
+    }
+
     fun upEditBook() {
         bookData.value?.let {
             appDb.bookDao.getBook(it.bookUrl)?.let { book ->
+                execute { SavedBookHelp.saveDetails(book) }
                 bookData.postValue(book)
             }
         }

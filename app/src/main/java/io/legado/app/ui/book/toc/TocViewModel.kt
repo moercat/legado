@@ -10,6 +10,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.book.update
+import io.legado.app.help.book.SavedBookHelp
 import io.legado.app.help.book.isPdf
 import io.legado.app.help.book.isEpub
 import io.legado.app.exception.NoStackTraceException
@@ -38,6 +39,7 @@ class TocViewModel(application: Application) : BaseViewModel(application) {
         this.bookUrl = bookUrl
         execute {
             appDb.bookDao.getBook(bookUrl)?.let {
+                SavedBookHelp.prepare(it)
                 bookData.postValue(it)
             }
         }

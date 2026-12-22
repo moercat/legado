@@ -18,6 +18,7 @@ import io.legado.app.data.entities.BookProgress
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.SavedBookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.ResourceThemeGeneration
 import io.legado.app.help.book.refreshBookResources
@@ -148,6 +149,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
     }
 
     private suspend fun initBook(book: Book) {
+        SavedBookHelp.prepare(book)
         val isSameBook = ReadBook.book?.bookUrl == book.bookUrl
         if (isSameBook) {
             ReadBook.upData(book)
@@ -155,7 +157,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             ReadBook.resetData(book)
         }
         isInitFinish = true
-        if (!book.isLocal && book.tocUrl.isEmpty() && !loadBookInfo(book)) {
+        if (!book.isLocal && ReadBook.chapterSize == 0 && book.tocUrl.isEmpty() && !loadBookInfo(book)) {
             return
         }
         if (book.isLocal && !checkLocalBookFileExist(book)) {
@@ -192,8 +194,11 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
             }
         }
         if (!book.isLocal && ReadBook.bookSource == null) {
-            autoChangeSource(book.name, book.author)
-            return
+            val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex)
+            val cachedContent = chapter?.let { BookHelp.getContent(book, it) }
+            if (cachedContent.isNullOrEmpty()) {
+                autoChangeSource(book.name, book.author)
+            }
         }
     }
 
@@ -264,14 +269,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
                 val oldBook = book.copy()
                 WebBook.getChapterListAwait(it, book, true)
                     .onSuccess { cList ->
-                        if (oldBook.bookUrl == book.bookUrl) {
-                            book.update()
-                        } else {
-                            appDb.bookDao.replace(oldBook, book)
-                            BookHelp.updateCacheFolder(oldBook, book)
-                        }
-                        appDb.bookChapterDao.delByBook(oldBook.bookUrl)
-                        appDb.bookChapterDao.insert(*cList.toTypedArray())
+                        replaceBookAfterSourceChange(oldBook, book, cList, clearActiveReader = false)
                         ReadBook.onChapterListUpdated(book)
                         return true
                     }.onFailure {

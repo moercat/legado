@@ -140,7 +140,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
                 }
             }
             val allSourceMenu =
-                menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.all_source))
+                menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.search_novel_sources))
                     .apply {
                         if (searchScopeNames.isEmpty()) {
                             isChecked = true
@@ -205,7 +205,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private fun initSearchView() {
         searchView.applyTint(primaryTextColor)
         searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.search_book_key)
+        searchView.queryHint = getString(if (viewModel.searchScope.isAll()) R.string.search_novel_hint else R.string.search_book_key)
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 searchView.clearFocus()
@@ -292,6 +292,12 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun initOtherView() {
+        binding.btnMoreSources.setOnClickListener {
+            if (viewModel.isSearchLiveData.value != true) {
+                viewModel.deferredSourcesLiveData.value = 0
+                viewModel.search("")
+            }
+        }
         binding.fbStartStop.backgroundTintList =
             Selector.colorBuild()
                 .setDefaultColor(accentColor)
@@ -311,11 +317,16 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
 
     private fun initData() {
         viewModel.searchScope.stateLiveData.observe(this) {
+            searchView.queryHint = getString(if (viewModel.searchScope.isAll()) R.string.search_novel_hint else R.string.search_book_key)
             if (!binding.llInputHelp.isVisible) {
                 searchView.query?.toString()?.trim()?.let {
                     searchView.setQuery(it, true)
                 }
             }
+        }
+        viewModel.deferredSourcesLiveData.observe(this) { count ->
+            binding.btnMoreSources.isVisible = count > 0
+            binding.btnMoreSources.text = getString(R.string.search_more_sources, count)
         }
         viewModel.isSearchLiveData.observe(this) {
             if (it) {
@@ -362,6 +373,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         searchScope?.let {
             viewModel.searchScope.update(searchScope, postValue = false, save = false)
         }
+        searchView.queryHint = getString(if (viewModel.searchScope.isAll()) R.string.search_novel_hint else R.string.search_book_key)
         val key = intent?.getStringExtra("key")
         if (key.isNullOrBlank()) {
             searchView.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)
@@ -378,6 +390,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         if (isManualStopSearch) {
             return
         }
+        // Expanding to slower/unverified sources is an explicit action when the first wave suffices.
+        if ((viewModel.deferredSourcesLiveData.value ?: 0) > 0) return
         if (viewModel.isSearchLiveData.value == false
             && viewModel.searchKey.isNotEmpty()
             && viewModel.hasMore
@@ -641,3 +655,10 @@ internal fun filterSearchResults(
         }
     }
 }
+
+/** Unrelated results and entries hidden by user filters cannot stop automatic source expansion. */
+internal fun countUsefulSearchResults(books: List<SearchBook>, key: String, rawWords: String): Int =
+    filterSearchResults(books, rawWords).count {
+        it.name.contains(key, ignoreCase = true) || it.author.contains(key, ignoreCase = true) ||
+            it.kind?.contains(key, ignoreCase = true) == true
+    }

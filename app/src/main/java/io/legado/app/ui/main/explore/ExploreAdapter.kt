@@ -107,7 +107,8 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 root.setPadding(16.dpToPx(), 12.dpToPx(), 16.dpToPx(), 0)
             }
             if (payloads.isEmpty()) {
-                tvName.text = item.bookSourceName
+                tvName.text = item.shortExploreName()
+                tvType.text = item.exploreTypeLabel()
             }
             if (exIndex == holder.layoutPosition) {
                 val loadVersion = ++kindLoadVersion

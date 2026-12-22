@@ -101,7 +101,9 @@ object JsSourceMarshaller {
                 "variable" -> mergeVariable(book, value, source)
                 "type" -> {
                     val raw = runCatching { value.asInt }.getOrNull()
-                    raw?.let(::validateBookType)?.let { book.type = it }
+                    raw?.let(::validateBookType)?.let {
+                        book.type = it or (book.type and BookType.allBookType.inv())
+                    }
                         ?: debugLog(source.bookSourceUrl, "⇒type 非法,忽略详情覆盖")
                 }
             }

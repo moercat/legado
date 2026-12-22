@@ -19,6 +19,12 @@ interface RuleSubDao {
     @Query("select * from ruleSubs where url = :url")
     fun findByUrl(url: String): RuleSub?
 
+    @Query("select * from ruleSubs where id = :id")
+    fun findById(id: Long): RuleSub?
+
+    @Query("update ruleSubs set `update` = :time where id = :id")
+    fun markUpdated(id: Long, time: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg ruleSub: RuleSub)
 

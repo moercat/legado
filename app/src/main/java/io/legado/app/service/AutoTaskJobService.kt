@@ -4,6 +4,10 @@ import android.app.job.JobParameters
 import android.app.job.JobService
 import io.legado.app.constant.AppLog
 import io.legado.app.model.AutoTaskRunner
+import io.legado.app.model.BookSourceSubscription
+import io.legado.app.model.RssSourceSubscription
+import io.legado.app.constant.PreferKey
+import io.legado.app.utils.getPrefBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -37,14 +41,18 @@ class AutoTaskJobService : JobService() {
 
         stoppedJobs.remove(jobId)
         AutoTaskScheduler.markRunning(jobId)
-        val nextScheduled = AutoTaskScheduler.refresh(this, afterBatch = true)
+        AutoTaskScheduler.refresh(this, afterBatch = true)
         jobs.remove(jobId)?.cancel()
         lateinit var currentJob: Job
         currentJob = scope.launch(start = CoroutineStart.LAZY) {
             var retry = false
             try {
                 executionLock.withLock {
-                    AutoTaskRunner.runDueTasks(this@AutoTaskJobService)
+                    BookSourceSubscription.runDue()
+                    RssSourceSubscription.runDue()
+                    if (getPrefBoolean(PreferKey.autoTaskService)) {
+                        AutoTaskRunner.runDueTasks(this@AutoTaskJobService)
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -58,7 +66,7 @@ class AutoTaskJobService : JobService() {
                 AutoTaskScheduler.markStopped(jobId)
                 if (!wasStopped) {
                     jobFinished(params, retry)
-                    if (!retry && !nextScheduled) {
+                    if (!retry) {
                         AutoTaskScheduler.refresh(this@AutoTaskJobService, afterBatch = true)
                     }
                 }

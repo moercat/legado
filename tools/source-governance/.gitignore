@@ -1,0 +1,16 @@
+# 体积大的中间产物，按需重生成（见 README「磁盘占用」）
+candidates.jsonl
+check_results.jsonl
+items.jsonl
+items_prev.jsonl
+new_books.json
+sources/
+state/
+*.log
+
+# 产物中可重建/体积较大的部分
+out/待复核书源.json
+out/可用书源.json
+out/可用书源_全部变体.json
+out/治理明细.csv
+out/202*/

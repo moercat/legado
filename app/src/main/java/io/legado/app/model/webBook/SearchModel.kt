@@ -1,13 +1,14 @@
 package io.legado.app.model.webBook
 
-import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
+import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.source.SourceAffinity
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.mapParallelSafe
@@ -29,18 +30,27 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import splitties.init.appCtx
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.min
+import kotlin.math.max
 
 class SearchModel(private val scope: CoroutineScope, private val callBack: CallBack) {
+    companion object {
+        private const val FAILURE_COOLDOWN_MS = 10 * 60_000L
+        private val recentFailures = ConcurrentHashMap<String, Long>()
+    }
     val threadCount = AppConfig.threadCount
     private var searchPool: ExecutorCoroutineDispatcher? = null
     private var mSearchId = 0L
     private var searchPage = 1
     private var searchKey: String = ""
     private var bookSourceParts = emptyList<BookSourcePart>()
+    private var sourceCursor: SearchSourceCursor? = null
+    private var pageHasMore = false
     private var searchBooks = arrayListOf<SearchBook>()
     private val pageOwner = SearchPageOwner()
     private var workingState = MutableStateFlow(true)
@@ -50,7 +60,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
     private fun initSearchPool() {
         searchPool?.close()
         searchPool = Executors
-            .newFixedThreadPool(min(threadCount, AppConst.MAX_THREAD)).asCoroutineDispatcher()
+            .newFixedThreadPool(threadCount.coerceAtLeast(1)).asCoroutineDispatcher()
     }
 
     fun search(searchId: Long, key: String) {
@@ -67,14 +77,21 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
                 searchBooks.clear()
                 bookSourceParts = callBack.getSearchScope().getBookSourceParts()
                 if (bookSourceParts.isEmpty()) {
-                    callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
+                    val message = if (callBack.getSearchScope().isAll()) appCtx.getString(R.string.search_novel_sources_empty)
+                        else "当前搜索范围没有可用书源"
+                    callBack.onSearchCancel(NoStackTraceException(message))
                     return
                 }
+                val now = System.currentTimeMillis()
+                recentFailures.entries.removeIf { now - it.value >= FAILURE_COOLDOWN_MS }
+                sourceCursor = SearchSourceCursor(SearchSourcePlan.create(bookSourceParts,
+                    callBack.usePrioritizedSources() && callBack.getSearchScope().isAll(), now,
+                    recentFailures.keys, SourceAffinity.snapshot(),
+                    firstWaveSize = max(SearchSourcePlan.DEFAULT_FIRST_WAVE_SIZE, threadCount)))
                 mSearchId = searchId
                 searchPage = 1
+                pageHasMore = false
                 initSearchPool()
-            } else {
-                searchPage++
             }
             startSearch()
         }
@@ -82,58 +99,78 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
 
     private fun startSearch() {
         val precision = appCtx.getPrefBoolean(PreferKey.precisionSearch)
-        var hasMore = false
-        val sourceParts = bookSourceParts
+        val cursor = checkNotNull(sourceCursor)
+        val batch = cursor.next()
+        if (batch.page != searchPage) pageHasMore = false
+        searchPage = batch.page
         val key = searchKey
-        val page = searchPage
-        val progress = SearchProgressReporter(sourceParts.size, callBack::onSearchProgress)
+        val progress = SearchProgressReporter(batch.sources.size, callBack::onSearchProgress)
         activeProgress.getAndSet(progress)?.cancel()
         val job = scope.launch(searchPool!!, start = CoroutineStart.LAZY) {
-            flow {
-                for (bs in sourceParts) {
-                    val source = bs.getBookSource()
-                    if (source == null) {
+            suspend fun searchBatch(batch: SearchSourceBatch) {
+                flow {
+                    for (bs in batch.sources) {
+                        workingState.first { it }
+                        val source = bs.getBookSource()
+                        if (source == null || (!source.enabled && !callBack.getSearchScope().isSource())) {
+                            if (currentCoroutineContext().isActive) {
+                                progress.completeOne()
+                            }
+                        } else {
+                            emit(source)
+                        }
+                    }
+                }.mapParallelSafe(threadCount) {
+                    try {
+                        withTimeout(30000L) {
+                            WebBook.searchBookAwait(
+                                it, key, batch.page,
+                                filter = { name, author, kind ->
+                                    !precision || name.contains(key) ||
+                                            author.contains(key) ||
+                                            kind?.contains(key) == true
+                                })
+                        }.also { _ -> recentFailures.remove(it.bookSourceUrl) }
+                    } catch (error: TimeoutCancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        recentFailures[it.bookSourceUrl] = System.currentTimeMillis()
+                        throw error
+                    } catch (error: IOException) {
+                        recentFailures[it.bookSourceUrl] = System.currentTimeMillis()
+                        throw error
+                    } finally {
                         if (currentCoroutineContext().isActive) {
                             progress.completeOne()
                         }
-                    } else {
-                        emit(source)
                     }
-                    workingState.first { it }
+                }.onEach { items ->
+                    for (book in items) {
+                        book.releaseHtmlData()
+                    }
+                    pageHasMore = pageHasMore || items.isNotEmpty()
+                    appDb.searchBookDao.insert(*items.toTypedArray())
+                    mergeItems(items, precision, key)
+                    currentCoroutineContext().ensureActive()
+                    callBack.onSearchSuccess(searchBooks)
+                }.collect()
+            }
+            flow<Unit> {
+                searchBatch(batch)
+                val expansion = cursor.expandIfNeeded(callBack.visibleSearchResultCount(searchBooks))
+                if (expansion != null) {
+                    progress.addSources(expansion.sources.size)
+                    searchBatch(expansion)
                 }
             }.onStart {
+                callBack.onSearchDeferredSources(0)
                 progress.start(callBack::onSearchStart)
-            }.mapParallelSafe(threadCount) {
-                try {
-                    withTimeout(30000L) {
-                        WebBook.searchBookAwait(
-                            it, key, page,
-                            filter = { name, author, kind ->
-                                !precision || name.contains(key) ||
-                                        author.contains(key) ||
-                                        kind?.contains(key) == true
-                            })
-                    }
-                } finally {
-                    if (currentCoroutineContext().isActive) {
-                        progress.completeOne()
-                    }
-                }
-            }.onEach { items ->
-                for (book in items) {
-                    book.releaseHtmlData()
-                }
-                hasMore = hasMore || items.isNotEmpty()
-                appDb.searchBookDao.insert(*items.toTypedArray())
-                mergeItems(items, precision, key)
-                currentCoroutineContext().ensureActive()
-                callBack.onSearchSuccess(searchBooks)
             }.onCompletion { error ->
                 val context = currentCoroutineContext()
                 pageOwner.complete(context[Job]) {
                     when {
                         error == null -> progress.finish {
-                            callBack.onSearchFinish(searchBooks.isEmpty(), hasMore)
+                            callBack.onSearchDeferredSources(cursor.remainingCount)
+                            callBack.onSearchFinish(searchBooks.isEmpty(), pageHasMore || cursor.remainingCount > 0)
                         }
                         context.isActive -> progress.finish {
                             callBack.onSearchCancel()
@@ -263,6 +300,9 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         fun onSearchSuccess(searchBooks: List<SearchBook>)
         fun onSearchFinish(isEmpty: Boolean, hasMore: Boolean)
         fun onSearchCancel(exception: Throwable? = null)
+        fun onSearchDeferredSources(count: Int) = Unit
+        fun usePrioritizedSources(): Boolean = false
+        fun visibleSearchResultCount(books: List<SearchBook>): Int = books.size
     }
 
 }
@@ -300,7 +340,7 @@ internal class SearchProgressReporter(
     total: Int,
     private val onProgress: (searched: Int, total: Int) -> Unit,
 ) {
-    private val total = total.coerceAtLeast(0)
+    private var total = total.coerceAtLeast(0)
     private var completed = 0
     private var active = true
     private var started = false
@@ -317,6 +357,13 @@ internal class SearchProgressReporter(
     fun completeOne() {
         if (!active || !started || completed >= total) return
         completed++
+        onProgress(completed, total)
+    }
+
+    @Synchronized
+    fun addSources(count: Int) {
+        if (!active || !started || count <= 0) return
+        total += count
         onProgress(completed, total)
     }
 

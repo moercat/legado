@@ -132,7 +132,7 @@ class ExploreRefreshUiTest {
         scenario!!.onActivity { activity ->
             val fragment = activity.supportFragmentManager.fragments.filterIsInstance<ExploreFragment>().single()
             fragment.requireView().findViewById<SearchView>(R.id.search_view).apply {
-                setQuery("group:$group", false)
+                setQuery(group, false)
                 clearFocus()
             }
         }

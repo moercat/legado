@@ -82,7 +82,7 @@ class SearchPaginationContractTest {
 
         assertTrue(search.contains("synchronized(pageOwner)"))
         assertTrue(
-            search.indexOf("pageOwner.isRunning()") in 0..<search.indexOf("searchPage++")
+                search.indexOf("pageOwner.isRunning()") in 0..<search.indexOf("startSearch()")
         )
         assertTrue(
             launch.indexOf("CoroutineStart.LAZY") in 0..<launch.indexOf("pageOwner.register(job)")

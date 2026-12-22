@@ -186,7 +186,7 @@ class AutoTaskPersistenceContractTest {
         assertTrue(service.contains("start = CoroutineStart.LAZY"))
         assertTrue(service.contains("jobs.remove(jobId, currentJob)"))
         val scheduleNext = service.indexOf(
-            "val nextScheduled = AutoTaskScheduler.refresh(this, afterBatch = true)"
+            "AutoTaskScheduler.refresh(this, afterBatch = true)"
         )
         val runDueTasks = service.indexOf("AutoTaskRunner.runDueTasks(this@AutoTaskJobService)")
         assertTrue(scheduleNext >= 0)
@@ -215,7 +215,7 @@ class AutoTaskPersistenceContractTest {
         assertTrue(preferences.contains("android:key=\"autoTaskService\""))
         assertTrue(myFragment.contains("val appContext = requireContext().applicationContext"))
         assertTrue(myFragment.contains("Coroutine.async { AutoTaskScheduler.refresh(appContext) }"))
-        assertTrue(myFragment.contains("AutoTaskScheduler.cancelAll(appContext)"))
+        assertFalse(myFragment.contains("AutoTaskScheduler.cancelAll(appContext)"))
     }
 
     @Test

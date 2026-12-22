@@ -8,6 +8,8 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.model.AutoTask
 import io.legado.app.model.AutoTaskSchedulePolicy
+import io.legado.app.model.RuleSubscriptionPolicy
+import io.legado.app.data.appDb
 import io.legado.app.utils.getPrefBoolean
 import splitties.init.appCtx
 
@@ -25,16 +27,18 @@ object AutoTaskScheduler {
         afterBatch: Boolean = false,
         now: Long = System.currentTimeMillis()
     ): Boolean {
-        if (!context.getPrefBoolean(PreferKey.autoTaskService)) {
+        val autoTasksEnabled = context.getPrefBoolean(PreferKey.autoTaskService)
+        val sourceRunAt = RuleSubscriptionPolicy.nextDueAt(appDb.ruleSubDao.all, now, afterBatch)
+        if (!autoTasksEnabled && sourceRunAt == null) {
             cancelAll(context)
             return false
         }
-        val rules = AutoTask.enabled()
-        val runAt = if (afterBatch) {
-            AutoTaskSchedulePolicy.nextAfterBatchAt(rules, now)
-        } else {
-            AutoTaskSchedulePolicy.nextDueAt(rules, now)
-        }
+        val taskRunAt = if (autoTasksEnabled) {
+            val rules = AutoTask.enabled()
+            if (afterBatch) AutoTaskSchedulePolicy.nextAfterBatchAt(rules, now)
+            else AutoTaskSchedulePolicy.nextDueAt(rules, now)
+        } else null
+        val runAt = listOfNotNull(taskRunAt, sourceRunAt).minOrNull()
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return false
         if (runAt == null) {
             cancelPendingJobs(scheduler)
@@ -84,11 +88,10 @@ object AutoTaskScheduler {
     }
 
     fun shouldRetry(context: Context): Boolean {
-        if (!context.getPrefBoolean(PreferKey.autoTaskService)) return false
-        return AutoTaskSchedulePolicy.nextAfterBatchAt(
-            AutoTask.enabled(),
-            System.currentTimeMillis()
-        ) != null
+        val sourceDue = RuleSubscriptionPolicy.nextDueAt(appDb.ruleSubDao.all)
+        if (!context.getPrefBoolean(PreferKey.autoTaskService)) return sourceDue != null
+        val taskDue = AutoTaskSchedulePolicy.nextAfterBatchAt(AutoTask.enabled(), System.currentTimeMillis())
+        return taskDue != null || sourceDue != null
     }
 
     private fun cancelPendingJobs(scheduler: JobScheduler) {

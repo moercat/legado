@@ -50,6 +50,26 @@ on:
       - 'app/src/main/res/layout/item_find_book.xml'
       - 'app/src/main/res/layout/activity_explore_show.xml'
       - 'app/src/androidTest/java/io/legado/app/ui/book/explore/**'
+      - 'app/src/main/java/io/legado/app/ui/book/info/**'
+      - 'app/src/main/java/io/legado/app/ui/book/manage/**'
+      - 'app/src/main/java/io/legado/app/ui/book/cache/CacheViewModel.kt'
+      - 'app/src/androidTest/java/io/legado/app/ui/book/info/**'
+      - 'app/src/main/java/io/legado/app/help/book/SavedBookHelp.kt'
+      - 'app/src/main/java/io/legado/app/help/update/**'
+      - 'app/src/main/java/io/legado/app/service/DownloadService.kt'
+      - 'app/src/main/java/io/legado/app/ui/about/UpdateDialog.kt'
+      - 'app/src/main/java/io/legado/app/ui/rss/subscription/**'
+      - 'app/src/main/java/io/legado/app/model/*Subscription*.kt'
+      - 'app/src/main/java/io/legado/app/model/SourceRepository*.kt'
+      - 'app/src/main/java/io/legado/app/model/RuleUpdate.kt'
+      - 'app/src/androidTest/java/io/legado/app/ui/rss/**'
+      - 'app/src/main/res/layout/*rule_sub.xml'
+      - 'app/src/main/res/layout/dialog_source_repository.xml'
+      - 'app/src/main/res/values*/source_repository.xml'
+      - 'app/src/androidTest/java/io/legado/app/ui/book/read/OfflineReadingUiTest.kt'
+      - 'app/src/main/java/io/legado/app/ui/main/bookshelf/**'
+      - 'app/src/main/res/values*/saved_library.xml'
+      - 'app/src/main/res/menu/book_info.xml'
       - 'app/src/main/java/io/legado/app/ui/book/read/ContentEditDialog.kt'
       - 'app/src/main/java/io/legado/app/ui/book/read/ContentSearch.kt'
       - 'app/src/main/java/io/legado/app/ui/book/searchContent/**'
@@ -98,6 +118,14 @@ on:
       - 'app/src/main/java/io/legado/app/model/CheckSource.kt'
       - 'app/src/main/java/io/legado/app/service/CheckSourceService.kt'
       - 'app/src/main/java/io/legado/app/ui/book/source/manage/**'
+      - 'app/src/main/java/io/legado/app/ui/config/CheckSourceConfig.kt'
+      - 'app/src/main/java/io/legado/app/model/SourceCheckPreset.kt'
+      - 'app/src/main/java/io/legado/app/help/source/RssSourceCollection.kt'
+      - 'app/src/main/java/io/legado/app/ui/main/my/MyFragment.kt'
+      - 'app/src/main/res/layout/dialog_check_source_config.xml'
+      - 'app/src/main/res/values*/source_manage_options.xml'
+      - 'app/src/main/res/xml/pref_main.xml'
+      - 'app/src/main/res/xml/about.xml'
       - 'app/src/main/java/io/legado/app/api/controller/BookSourceCheckController.kt'
       - 'app/src/androidTest/java/io/legado/app/data/**'
       - 'app/src/androidTest/java/io/legado/app/ui/book/source/**'
@@ -166,6 +194,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleAppDebug :app:assembleAppDebugAndroidTest \
             --init-script .github/scripts/source-browser-test.init.gradle \
+            -PtestUpdateUrl=http://124.220.71.133:8081/var/legado-test-latest.json \
             --build-cache --no-daemon --max-workers=2
 
       - name: Enable KVM

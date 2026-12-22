@@ -12,14 +12,23 @@ internal fun selectCheckSourceChapter(
     chapters: List<BookChapter>,
     emptyMessage: String,
 ): CheckSourceChapterSelection {
+    return selectCheckSourceChapters(chapters, emptyMessage, 1).firstOrNull()
+        ?: throw io.legado.app.exception.NoStackTraceException("只有未购买的付费章节，需登录或购买后复查")
+}
+
+internal fun selectCheckSourceChapters(
+    chapters: List<BookChapter>,
+    emptyMessage: String,
+    limit: Int = 2,
+): List<CheckSourceChapterSelection> {
     val readableChapters = chapters.asSequence()
         .filterNot { it.isVolume && it.url.startsWith(it.title) }
-        .take(2)
+        .filter { it.url.isNotBlank() }
+        .distinctBy { it.url }
         .toList()
-    val chapter = readableChapters.firstOrNull()
-        ?: throw TocEmptyException(emptyMessage)
-    return CheckSourceChapterSelection(
-        chapter = chapter,
-        nextChapterUrl = readableChapters.getOrNull(1)?.url ?: chapter.url,
-    )
+    if (readableChapters.isEmpty()) throw TocEmptyException(emptyMessage)
+    return readableChapters.withIndex().filter { !it.value.isVip || it.value.isPay }
+        .take(limit).map { (index, chapter) ->
+            CheckSourceChapterSelection(chapter, readableChapters.getOrNull(index + 1)?.url ?: chapter.url)
+        }
 }

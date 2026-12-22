@@ -53,9 +53,15 @@ object BookType {
      */
     const val notShelf = 0b100_0000_0000
 
+    /** 文字正文已另存到本地藏书，不属于可清理的临时缓存。 */
+    const val locallySaved = 0b1000_0000_0000
+
+    /** 用户已移除本地藏书，直到手动重新启用保存。 */
+    const val saveDisabled = 0b10_0000_0000_0000
+
     @Target(AnnotationTarget.VALUE_PARAMETER)
     @Retention(AnnotationRetention.SOURCE)
-    @IntDef(flag = true,value = [video, text, updateError, audio, image, webFile, local, archive, notShelf])
+    @IntDef(flag = true,value = [video, text, updateError, audio, image, webFile, local, archive, notShelf, locallySaved, saveDisabled])
     annotation class Type
 
     /**

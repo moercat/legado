@@ -3,7 +3,6 @@ package io.legado.app.ui.main.explore
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.SubMenu
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.appcompat.widget.SearchView
@@ -13,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.tabs.TabLayout
 import io.legado.app.R
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
@@ -21,6 +21,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.databinding.FragmentExploreBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.source.SourceAffinity
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
@@ -28,33 +29,21 @@ import io.legado.app.ui.book.explore.ExploreShowActivity
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
+import io.legado.app.ui.book.source.manage.BookSourceCategory
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.startActivity
-import io.legado.app.utils.transaction
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-
-private const val GROUP_QUERY_PREFIX = "group:"
-
-internal fun exploreGroupFromQuery(query: CharSequence?): String? {
-    return query?.toString()
-        ?.takeIf { it.startsWith(GROUP_QUERY_PREFIX) }
-        ?.removePrefix(GROUP_QUERY_PREFIX)
-}
-
-internal fun isExploreAllQuery(query: CharSequence?): Boolean =
-    exploreGroupFromQuery(query) == null
 
 internal fun exploreScrollState(
     pending: Pair<Int, Int>?,
@@ -65,11 +54,6 @@ internal fun exploreScrollState(
     val nextPending: Pair<Int, Int>? = if (pending?.first == position) null else position to offset
     return nextPending to offset
 }
-
-internal fun selectedExploreGroup(
-    query: CharSequence?,
-    groups: Set<String>
-): String? = exploreGroupFromQuery(query)?.takeIf(groups::contains)
 
 /**
  * 发现界面
@@ -94,30 +78,42 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         binding.titleBar.findViewById(R.id.search_view)
     }
     private val diffItemCallBack = ExploreDiffItemCallBack()
-    private val groups = linkedSetOf<String>()
     private var exploreFlowJob: Job? = null
-    private var groupsMenu: SubMenu? = null
+    private var selectedCategory = BookSourceCategory.NOVEL
+    private var searchKey = ""
+    private var renderingTabs = false
     private var pendingExploreScroll: Pair<Int, Int>? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        savedInstanceState?.let {
+            selectedCategory = BookSourceCategory.entries.firstOrNull { category ->
+                category.name == it.getString("exploreType")
+            } ?: BookSourceCategory.NOVEL
+            searchKey = it.getString("exploreQuery").orEmpty()
+        }
         setSupportToolbar(binding.titleBar.toolbar)
         initSearchView()
         initRecyclerView()
-        initGroupData()
+        renderFilterTabs()
         upExploreData()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("exploreType", selectedCategory.name)
+        outState.putString("exploreQuery", searchKey)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         super.onCompatCreateOptionsMenu(menu)
         menuInflater.inflate(R.menu.main_explore, menu)
-        groupsMenu = menu.findItem(R.id.menu_group)?.subMenu
-        upGroupsMenu()
     }
 
     private fun initSearchView() {
         searchView.applyTint(primaryTextColor)
         searchView.isSubmitButtonEnabled = true
         searchView.queryHint = getString(R.string.screen_find)
+        searchView.setQuery(searchKey, false)
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 return false
@@ -125,7 +121,6 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
 
             override fun onQueryTextChange(newText: String?): Boolean {
                 upExploreData(newText)
-                updateGroupsMenuChecks(newText)
                 return false
             }
         })
@@ -160,51 +155,25 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         }
     }
 
-    private fun initGroupData() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            appDb.bookSourceDao.flowExploreGroups()
-                .flowWithLifecycleAndDatabaseChange(
-                    viewLifecycleOwner.lifecycle,
-                    Lifecycle.State.RESUMED,
-                    AppDatabase.BOOK_SOURCE_TABLE_NAME
-                )
-                .conflate()
-                .distinctUntilChanged()
-                .collect {
-                    groups.clear()
-                    groups.addAll(it)
-                    upGroupsMenu(resetMissingGroup = true)
-                    delay(500)
-                }
-        }
-    }
-
     private fun upExploreData(searchKey: String? = null) {
+        if (searchKey != null) this.searchKey = searchKey.trim()
         exploreFlowJob?.cancel()
         exploreFlowJob = viewLifecycleOwner.lifecycleScope.launch {
-            val selectedGroup = exploreGroupFromQuery(searchKey)
-            when {
-                searchKey.isNullOrBlank() -> {
-                    appDb.bookSourceDao.flowExplore()
-                }
-
-                selectedGroup != null -> {
-                    appDb.bookSourceDao.flowGroupExplore(selectedGroup)
-                }
-
-                else -> {
-                    appDb.bookSourceDao.flowExplore(searchKey)
-                }
-            }.flowWithLifecycleAndDatabaseChange(
+            val query = this@ExploreFragment.searchKey
+            val sources = if (query.isEmpty()) appDb.bookSourceDao.flowExplore()
+                else appDb.bookSourceDao.flowExplore(query)
+            sources.flowWithLifecycleAndDatabaseChange(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.BOOK_SOURCE_TABLE_NAME
             ).catch {
                 AppLog.put("发现界面更新数据出错", it)
             }.conflate().flowOn(IO).collect {
-                binding.tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
-                adapter.setItems(it, diffItemCallBack)
-                delay(500)
+                val filtered = it.filter { part -> selectedCategory.matches(part.bookSourceType) }
+                binding.tvEmptyMsg.isGone = filtered.isNotEmpty()
+                binding.tvEmptyMsg.setText(if (query.isEmpty()) R.string.explore_empty_type else R.string.explore_empty_search)
+                val ranked = withContext(IO) { SourceAffinity.order(filtered) }
+                adapter.setItems(ranked, diffItemCallBack)
             }
         }
     }
@@ -212,6 +181,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     override fun onResume() {
         super.onResume()
         upFastScrollerBar()
+        upExploreData()
         adapter.upResumed(true)
     }
 
@@ -227,42 +197,38 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         super.onDestroyView()
     }
 
-    private fun upGroupsMenu(resetMissingGroup: Boolean = false) {
-        val subMenu = groupsMenu ?: return
-        val requestedGroup = exploreGroupFromQuery(searchView.query)
-        if (resetMissingGroup && requestedGroup != null && requestedGroup !in groups) {
-            searchView.setQuery("", false)
-        }
-        subMenu.transaction { menu ->
-            menu.removeGroup(R.id.menu_group_text)
-            menu.add(
-                R.id.menu_group_text,
-                R.id.menu_group_all,
-                Menu.NONE,
-                R.string.all_source
+    private fun renderFilterTabs() {
+        if (renderingTabs || !isAdded) return
+        renderingTabs = true
+        try {
+            val categories = listOf(
+                BookSourceCategory.NOVEL to R.string.explore_type_novel,
+                BookSourceCategory.ALL to R.string.explore_type_all,
+                BookSourceCategory.IMAGE to R.string.explore_type_image,
+                BookSourceCategory.VIDEO to R.string.explore_type_video,
+                BookSourceCategory.AUDIO to R.string.explore_type_audio,
+                BookSourceCategory.FILE to R.string.explore_type_file,
+                BookSourceCategory.OTHER to R.string.explore_type_other,
             )
-            groups.forEach { group ->
-                menu.add(R.id.menu_group_text, Menu.NONE, Menu.NONE, group)
+            binding.sourceTypeTabs.clearOnTabSelectedListeners()
+            binding.sourceTypeTabs.removeAllTabs()
+            categories.forEach { (category, label) ->
+                binding.sourceTypeTabs.addTab(binding.sourceTypeTabs.newTab().setText(label).setTag(category), category == selectedCategory)
             }
-            menu.setGroupCheckable(R.id.menu_group_text, true, true)
-        }
-        updateGroupsMenuChecks()
-    }
-
-    private fun updateGroupsMenuChecks(query: CharSequence? = searchView.query) {
-        val selectedGroup = selectedExploreGroup(query, groups)
-        groupsMenu?.transaction { menu ->
-            menu.setGroupCheckable(R.id.menu_group_text, true, false)
-            for (index in 0 until menu.size()) {
-                val item = menu.getItem(index)
-                if (item.groupId != R.id.menu_group_text) continue
-                item.isChecked = if (item.itemId == R.id.menu_group_all) {
-                    isExploreAllQuery(query)
-                } else {
-                    item.title.toString() == selectedGroup
+            binding.sourceTypeTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    val category = tab.tag as BookSourceCategory
+                    if (selectedCategory != category) {
+                        selectedCategory = category
+                        binding.rvFind.scrollToPosition(0)
+                        upExploreData(searchView.query?.toString())
+                    }
                 }
-            }
-            menu.setGroupCheckable(R.id.menu_group_text, true, true)
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab) = Unit
+            })
+        } finally {
+            renderingTabs = false
         }
     }
 
@@ -273,16 +239,6 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         super.onCompatOptionsItemSelected(item)
         when {
             item.itemId == R.id.menu_source_manage -> startActivity<BookSourceActivity>()
-
-            item.itemId == R.id.menu_group_all -> {
-                item.isChecked = true
-                searchView.setQuery("", true)
-            }
-
-            item.groupId == R.id.menu_group_text -> {
-                item.isChecked = true
-                searchView.setQuery("$GROUP_QUERY_PREFIX${item.title}", true)
-            }
         }
     }
 

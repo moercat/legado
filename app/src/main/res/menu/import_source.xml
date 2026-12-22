@@ -4,6 +4,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/menu_probe_import_sources"
+        android:title="@string/source_import_probe"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_new_group"
         android:title="@string/diy_source_group"
         app:showAsAction="always"

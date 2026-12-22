@@ -15,6 +15,14 @@
         app:title="@string/book_source" />
 
     <androidx.appcompat.widget.AppCompatSpinner
+        android:id="@+id/source_media_filter"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:contentDescription="@string/source_media_filter"
+        android:entries="@array/source_media_options"
+        android:spinnerMode="dropdown" />
+
+    <androidx.appcompat.widget.AppCompatSpinner
         android:id="@+id/check_status_filter"
         android:visibility="gone"
         android:layout_width="match_parent"

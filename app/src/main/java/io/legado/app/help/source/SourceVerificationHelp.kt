@@ -208,6 +208,9 @@ object SourceVerificationHelp {
         html: String? = null,
         coroutineContext: CoroutineContext? = null,
     ): VerificationResult {
+        if (coroutineContext?.get(NonInteractiveSourceCheck) != null) {
+            throw NoStackTraceException("需要登录或验证码，请单独打开验证；本次未判定源站失效")
+        }
         source
             ?: throw NoStackTraceException("getVerificationResult parameter source cannot be null")
         require(url.length < 64 * 1024) { "getVerificationResult parameter url too long" }

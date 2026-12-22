@@ -7,6 +7,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.help.CacheManager
 import io.legado.app.help.IntentData
+import io.legado.app.help.config.AppConfig
 import io.legado.app.service.CheckSourceService
 import io.legado.app.utils.startService
 import kotlinx.coroutines.Dispatchers.IO
@@ -16,6 +17,7 @@ import splitties.init.appCtx
 object CheckSource {
     internal const val EXTRA_SESSION_ID = "checkSourceSessionId"
     internal const val EXTRA_SELECTED_SOURCES_KEY = "checkSourceSelectedSourcesKey"
+    internal const val EXTRA_OPTIONS_KEY = "checkSourceOptionsKey"
 
     var keyword = "我的"
 
@@ -37,21 +39,31 @@ object CheckSource {
     ): String {
         Debug.prepareCheckSession(sessionId, sources.map { it.bookSourceUrl })
         var selectedSourcesKey: String? = null
+        var optionsKey: String? = null
         try {
+            optionsKey = IntentData.put(snapshot())
             val queued = withContext(IO) { appDb.bookSourceDao.beginCheck(sources) }
             selectedSourcesKey = IntentData.put(queued)
             context.startService<CheckSourceService> {
                 action = IntentAction.start
                 putExtra(EXTRA_SESSION_ID, sessionId)
                 putExtra(EXTRA_SELECTED_SOURCES_KEY, selectedSourcesKey)
+                putExtra(EXTRA_OPTIONS_KEY, optionsKey)
             }
         } catch (error: Exception) {
             selectedSourcesKey?.let { IntentData.get<Any>(it) }
+            optionsKey?.let { IntentData.get<Any>(it) }
             Debug.finishChecking(sessionId)
             throw error
         }
         return requireNotNull(selectedSourcesKey)
     }
+
+    internal fun snapshot() = SourceCheckOptions(
+        keyword.trim().ifBlank { "我的" }, timeout.coerceAtLeast(1L), wSourceComment,
+        checkDomain, checkSearch, checkDiscovery, checkInfo, checkCategory, checkContent,
+        AppConfig.threadCount.coerceIn(1, 8),
+    )
 
     fun stop(context: Context, sessionId: Long) {
         context.startService<CheckSourceService> {

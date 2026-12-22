@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_novel_sources">全部小说源</string>
+    <string name="search_novel_hint">搜索小说书名、作者</string>
+    <string name="search_novel_sources_empty">没有已启用的小说书源，请到书源管理中添加或启用</string>
+    <string name="search_more_sources">继续搜索其他 %1$d 个来源</string>
+    <string name="search_more_sources_hint">优先来源已搜索完成，可继续扩大范围</string>
+    <string name="explore_empty_type">当前类型还没有发现内容，可切换类型或前往书源管理启用发现</string>
+    <string name="explore_empty_search">当前类型没有匹配的书源，请修改关键词或切换类型</string>
+</resources>

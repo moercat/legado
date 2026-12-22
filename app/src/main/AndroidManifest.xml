@@ -295,6 +295,9 @@
             android:name=".ui.book.toc.TocActivity"
             android:launchMode="singleTop"
             android:screenOrientation="behind" />
+        <activity
+            android:name=".ui.book.local.LocalChapterOrganizerActivity"
+            android:screenOrientation="behind" />
         <!-- 正文搜索 -->
         <activity
             android:name=".ui.book.searchContent.SearchContentActivity"
@@ -626,6 +629,8 @@
     </application>
 
     <queries>
+        <package android:name="com.legado.app.debug" />
+        <package android:name="com.legado.app.release" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="*" />

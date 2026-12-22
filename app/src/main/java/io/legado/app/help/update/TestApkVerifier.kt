@@ -38,7 +38,7 @@ internal object TestApkVerifier {
                     }
                 }
             }
-            require(digest.digest().hex() == expected.sha256) { "测试包校验失败，请重新下载" }
+            require(digest.digest().hex().startsWith(expected.sha256)) { "测试包校验失败，请重新下载" }
             // The platform parser expects an .apk extension on some Android versions.
             check(part.renameTo(target)) { "无法保存测试包" }
             val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES

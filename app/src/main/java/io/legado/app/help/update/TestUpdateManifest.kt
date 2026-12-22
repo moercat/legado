@@ -6,10 +6,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** Immutable APK names also carry the checksum into DownloadManager's result notification. */
 internal data class TestApkName(val versionCode: Long, val sha256: String) {
     val fileName: String get() = "legado-test-$versionCode-$sha256.apk"
+    val shortFileName: String get() = "legado-test-$versionCode-${sha256.take(12)}.apk"
 
     companion object {
         fun parse(name: String): TestApkName? {
-            val match = Regex("legado-test-([1-9][0-9]{0,9})-([a-f0-9]{64})\\.apk").matchEntire(name)
+            val match = Regex("legado-test-([1-9][0-9]{0,9})-([a-f0-9]{12,64})\\.apk").matchEntire(name)
                 ?: return null
             val code = match.groupValues[1].toLong()
             if (code > 2_100_000_000L) return null
@@ -20,10 +21,11 @@ internal data class TestApkName(val versionCode: Long, val sha256: String) {
 
 internal data class FormalApkName(val versionCode: Long, val sha256: String) {
     val fileName: String get() = "legado-formal-release-vc$versionCode-$sha256.apk"
+    val shortFileName: String get() = "legado-formal-release-vc$versionCode-${sha256.take(12)}.apk"
 
     companion object {
         fun parse(name: String): FormalApkName? {
-            val match = Regex("legado-formal-release-vc([1-9][0-9]{0,9})-([a-f0-9]{64})\\.apk")
+            val match = Regex("legado-formal-release-vc([1-9][0-9]{0,9})-([a-f0-9]{12,64})\\.apk")
                 .matchEntire(name) ?: return null
             val code = match.groupValues[1].toLong()
             if (code > 2_100_000_000L) return null
@@ -89,7 +91,10 @@ internal data class TestUpdateManifest(
             val code = obj["versionCode"].asLong
             val hash = obj["sha256"].asString
             val name = obj["fileName"].asString
-            require(TestApkName.parse(name) == TestApkName(code, hash)) { "测试包文件名或校验码无效" }
+            val parsed = TestApkName.parse(name)
+            require(parsed?.versionCode == code && hash.startsWith(parsed.sha256)) {
+                "测试包文件名或校验码无效"
+            }
             val endpoint = manifestUrl.toHttpUrl()
             val download = obj["downloadUrl"].asString.toHttpUrl()
             require(download == endpoint.resolve(name)) { "测试包下载地址不属于当前更新目录" }

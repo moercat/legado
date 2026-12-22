@@ -50,6 +50,17 @@ class TestUpdateManifestTest {
         assertNull(TestApkName.parse("legado-test-2147483648-$hash.apk"))
     }
 
+    @Test fun `short checksum filename is accepted and bound to full checksum`() {
+        val short = TestApkName(50000, hash).shortFileName
+        val info = parse(mapOf("fileName" to short, "downloadUrl" to base + short))
+            .select("com.legado.app.debug", 1, 34)!!
+        assertEquals(base + short, info.downloadUrl)
+        assertThrows(IllegalArgumentException::class.java) {
+            parse(mapOf("fileName" to short, "downloadUrl" to base + short, "sha256" to "cd".repeat(32)))
+        }
+        assertNull(TestApkName.parse("legado-test-50000-abc.apk"))
+    }
+
     @Test fun `invalid sizes and manifest schema are rejected`() {
         for (changes in listOf(mapOf("size" to 0), mapOf("size" to 400000000),
             mapOf("schemaVersion" to 2), mapOf("versionName" to ""))) {

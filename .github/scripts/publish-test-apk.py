@@ -93,7 +93,7 @@ def main():
         raise RuntimeError("APK identity does not match the update channel")
     with apk.open("rb") as stream:
         digest = sha256(stream)
-    name = f"legado-test-{code}-{digest}.apk"
+    name = f"legado-test-{code}-{digest[:12]}.apk"
     output = ROOT / "app/build/test-distribution"
     output.mkdir(parents=True, exist_ok=True)
     installer = output / name

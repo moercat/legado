@@ -39,7 +39,10 @@ internal data class TencentUpdateManifest(
             val code = obj["versionCode"].asLong
             val fileName = obj["fileName"].asString
             val hash = obj["sha256"].asString
-            require(FormalApkName.parse(fileName) == FormalApkName(code, hash)) { "正式包文件名或校验码无效" }
+            val parsed = FormalApkName.parse(fileName)
+            require(parsed?.versionCode == code && hash.startsWith(parsed.sha256)) {
+                "正式包文件名或校验码无效"
+            }
             val endpoint = manifestUrl.toHttpUrl()
             val download = obj["downloadUrl"].asString.toHttpUrl()
             require(download == endpoint.resolve(fileName)) { "正式包下载地址不属于当前更新目录" }

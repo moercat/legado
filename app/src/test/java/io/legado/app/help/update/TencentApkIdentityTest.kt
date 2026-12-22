@@ -44,6 +44,15 @@ class TencentApkIdentityTest {
         }
     }
 
+    @Test fun `short checksum filenames keep channel identity`() {
+        val shortTest = TencentApkIdentity.parse(TestApkName(50000, hash).shortFileName)!!
+        val shortFormal = TencentApkIdentity.parse(FormalApkName(38523, hash).shortFileName)!!
+        assertEquals("com.legado.app.debug", shortTest.packageName)
+        assertEquals("com.legado.app.release", shortFormal.packageName)
+        assertEquals(hash.take(12), shortFormal.sha256)
+        assertEquals(38523L, FormalApkName.parse(FormalApkName(38523, hash).shortFileName)?.versionCode)
+    }
+
     @Test fun `unrecognized names and overlarge version codes are rejected`() {
         assertNull(TencentApkIdentity.parse("../../release.apk"))
         assertNull(TencentApkIdentity.parse("legado-formal-release-vc2147483648-$hash.apk"))

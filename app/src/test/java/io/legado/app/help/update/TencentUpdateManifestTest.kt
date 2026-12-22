@@ -48,6 +48,22 @@ class TencentUpdateManifestTest {
         assertFalse(manifest.select("com.legado.app.release", 38521L, 23) != null)
     }
 
+    @Test fun `formal short checksum filename is accepted and bound to full checksum`() {
+        val short = FormalApkName(38521, "ab".repeat(32)).shortFileName
+        val manifest = TencentUpdateManifest.parse(
+            json(mapOf("fileName" to short, "downloadUrl" to base + short)),
+            base + "legado-formal-latest.json"
+        )
+        assertEquals(base + short, manifest.select("com.legado.app.release", 0L, 34)?.downloadUrl)
+        assertThrows(IllegalArgumentException::class.java) {
+            TencentUpdateManifest.parse(
+                json(mapOf("fileName" to short, "downloadUrl" to base + short,
+                    "sha256" to "cd".repeat(32))),
+                base + "legado-formal-latest.json"
+            )
+        }
+    }
+
     @Test fun `formal filename must bind version code and checksum`() {
         for (changes in listOf(mapOf("versionCode" to 38522), mapOf("sha256" to "00".repeat(32)),
             mapOf("fileName" to "../release.apk"), mapOf("size" to 0))) {

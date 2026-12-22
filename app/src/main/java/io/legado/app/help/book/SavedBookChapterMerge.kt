@@ -76,6 +76,7 @@ internal fun mergeSavedBookChapters(
     current: List<BookChapter>,
     saved: List<SavedChapterEntry>,
     currentWithContent: List<Pair<BookChapter, String>> = emptyList(),
+    preferCurrentToc: Boolean = false,
 ): SavedBookChapterMerge {
     val merged = current.map { it.copy(bookUrl = bookUrl) }.toMutableList()
     val sourceTarget = linkedMapOf<String, Int>()
@@ -120,6 +121,9 @@ internal fun mergeSavedBookChapters(
             sourceTarget.putIfAbsent(entry.key, uniqueTarget)
             return@forEach
         }
+        // The current source directory is authoritative: keep matched bodies only,
+        // never append unmatched local-only chapters or reorder the source TOC.
+        if (preferCurrentToc) return@forEach
         if (entry.content.isNullOrEmpty() && current.isNotEmpty()) return@forEach
         val identity = "${chapter.bookUrl}\u0000${chapter.url}\u0000${chapter.title}"
         val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
@@ -134,7 +138,7 @@ internal fun mergeSavedBookChapters(
     }
 
     val numbered = merged.map { getChapterNum(it.title) }
-    val canSortByNumber = merged.size > current.size && numbered.all { it > 0 } &&
+    val canSortByNumber = !preferCurrentToc && merged.size > current.size && numbered.all { it > 0 } &&
         numbered.distinct().size == numbered.size && merged.none { it.isVolume }
     val order = if (canSortByNumber) merged.indices.sortedBy { numbered[it] } else merged.indices.toList()
     val oldToNew = order.withIndex().associate { (index, oldIndex) -> oldIndex to index }

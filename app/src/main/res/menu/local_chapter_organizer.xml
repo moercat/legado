@@ -5,5 +5,6 @@
     <item android:id="@+id/menu_invert_local_chapters" android:title="反选" app:showAsAction="never" />
     <item android:id="@+id/menu_move_selected_local_chapters" android:title="批量移动" app:showAsAction="always" />
     <item android:id="@+id/menu_delete_selected_local_chapters" android:title="@string/organize_local_delete" app:showAsAction="never" />
+    <item android:id="@+id/menu_reset_local_chapters_from_source" android:title="@string/organize_local_reset_from_source" app:showAsAction="never" />
     <item android:id="@+id/menu_save_local_chapters" android:title="@string/organize_local_save" app:showAsAction="always" />
 </menu>

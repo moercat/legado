@@ -16,4 +16,10 @@
     <string name="organize_local_title_hint">章节标题</string>
     <string name="organize_local_move">批量移动章节</string>
     <string name="organize_local_move_hint">移动到第几章之前</string>
+    <string name="organize_local_reset_from_source">按当前书源目录重建</string>
+    <string name="organize_local_reset_from_source_confirm">将重新获取当前书源的目录，并严格按该目录重建本地藏书；已保存的正文会尽量按相同标题或章号匹配保留，未匹配到的本地章节将被移除。确定继续？</string>
+    <string name="organize_local_reset_from_source_done">已按当前书源目录重建本地藏书</string>
+    <string name="organize_local_reset_from_source_failed">重建本地目录失败：%1$s</string>
+    <string name="organize_local_no_source">本书没有可用的书源，无法获取目录</string>
+    <string name="change_source_prefer_source_toc">目录以新书源为准（不拼接旧本地章节）</string>
 </resources>

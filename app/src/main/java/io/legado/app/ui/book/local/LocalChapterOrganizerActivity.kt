@@ -9,13 +9,16 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
+import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.replaceBookAfterSourceChange
 import io.legado.app.databinding.ActivityLocalChapterOrganizerBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.databinding.ItemLocalChapterOrganizerBinding
 import io.legado.app.help.book.SavedBookHelp
+import io.legado.app.model.webBook.WebBook
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.ui.widget.number.NumberPickerDialog
@@ -122,6 +125,7 @@ class LocalChapterOrganizerActivity : AppCompatActivity() {
             }
             R.id.menu_move_selected_local_chapters -> { moveSelected(); true }
             R.id.menu_delete_selected_local_chapters -> { confirmDelete(); true }
+            R.id.menu_reset_local_chapters_from_source -> { confirmResetFromSource(); true }
             R.id.menu_save_local_chapters -> { save(); true }
             else -> super.onOptionsItemSelected(item)
         }
@@ -139,6 +143,45 @@ class LocalChapterOrganizerActivity : AppCompatActivity() {
                 adapter.notifyDataSetChanged(); updateSelectionTitle()
             }
             cancelButton()
+        }
+    }
+
+    private fun confirmResetFromSource() {
+        alert(R.string.organize_local_reset_from_source,
+            R.string.organize_local_reset_from_source_confirm) {
+            okButton { resetFromSource() }
+            cancelButton()
+        }
+    }
+
+    private fun resetFromSource() {
+        val url = intent.getStringExtra("bookUrl") ?: return
+        lifecycleScope.launch {
+            val result = withContext(IO) {
+                runCatching {
+                    val current = requireNotNull(appDb.bookDao.getBook(url)) { "书籍不存在" }
+                    val source = appDb.bookSourceDao.getBookSource(current.origin)
+                        ?: error(getString(R.string.organize_local_no_source))
+                    val newBook = current.copy()
+                    val toc = WebBook.getChapterListAwait(source, newBook).getOrThrow()
+                    require(toc.isNotEmpty()) { "书源目录为空" }
+                    replaceBookAfterSourceChange(current, newBook, toc, preferCurrentToc = true)
+                    newBook
+                }
+            }
+            result.onSuccess { rebuilt ->
+                book = rebuilt
+                items.clear()
+                items.addAll(withContext(IO) { SavedBookHelp.localChapters(rebuilt) })
+                selected.clear()
+                adapter.notifyDataSetChanged()
+                updateSelectionTitle()
+                toastOnUi(R.string.organize_local_reset_from_source_done)
+            }.onFailure { error ->
+                AppLog.put("按书源目录重建本地藏书失败", error)
+                toastOnUi(getString(R.string.organize_local_reset_from_source_failed,
+                    error.localizedMessage ?: "未知错误"))
+            }
         }
     }
 

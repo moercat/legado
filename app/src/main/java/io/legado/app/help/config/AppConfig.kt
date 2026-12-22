@@ -652,6 +652,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefBoolean(PreferKey.changeSourceLoadToc, value)
         }
 
+    var preferSourceTocOnSourceChange: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.preferSourceTocOnSourceChange)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.preferSourceTocOnSourceChange, value)
+        }
+
     var changeSourceLoadWordCount: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.changeSourceLoadWordCount) ||
                 appCtx.getPrefBoolean(PreferKey.changeSourceSortRespondTime) ||

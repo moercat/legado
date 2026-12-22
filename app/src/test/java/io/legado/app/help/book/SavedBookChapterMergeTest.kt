@@ -87,6 +87,42 @@ class SavedBookChapterMergeTest {
         assertEquals(0, merged.savedToMerged.getValue("old").index)
     }
 
+    @Test fun `preferCurrentToc keeps source order and drops unmatched local chapters`() {
+        val current = (1..3).map { chapter(it, "第${it}章 新版") }
+        val saved = (1..3).map { n ->
+            SavedChapterEntry("old$n", chapter(n, "第${n}章 旧版"), "old body $n")
+        } + SavedChapterEntry("extra", BookChapter(title = "番外·旧版", url = "old-extra",
+            index = 4), "extra body")
+
+        val merged = mergeSavedBookChapters("new-source", current, saved, preferCurrentToc = true)
+
+        assertEquals(current.map { it.title }, merged.chapters.map { it.title })
+        assertEquals((0..2).toList(), merged.chapters.map { it.index })
+        assertTrue(merged.savedToMerged.isEmpty())
+    }
+
+    @Test fun `preferCurrentToc still attaches matched bodies to source chapters`() {
+        val saved = SavedChapterEntry("saved", chapter(2, "第二章·甲"), "offline body")
+        val current = listOf(chapter(1, "第一章"), chapter(2, "第二章 甲"), chapter(3, "第三章"))
+
+        val merged = mergeSavedBookChapters("book", current, listOf(saved), preferCurrentToc = true)
+
+        assertEquals(current.map { it.title }, merged.chapters.map { it.title })
+        assertEquals(1, merged.savedToMerged.getValue("saved").index)
+    }
+
+    @Test fun `preferCurrentToc never reorders the source directory by chapter number`() {
+        val current = listOf(chapter(3, "第3章"), chapter(1, "第1章"), chapter(2, "第2章"))
+        val saved = listOf(chapter(4, "第4章"), chapter(5, "第5章"))
+            .mapIndexed { n, c -> SavedChapterEntry("old$n", c, "body$n") }
+
+        val merged = mergeSavedBookChapters("book", current, saved, preferCurrentToc = true)
+
+        assertEquals(listOf(3, 1, 2), merged.chapters.map { getChapterNum(it.title) })
+        assertEquals((0..2).toList(), merged.chapters.map { it.index })
+        assertTrue(merged.savedToMerged.isEmpty())
+    }
+
     private fun chapter(number: Int, title: String) =
         BookChapter(bookUrl = "source://fixture", url = "chapter/$number", title = title, index = number - 1)
 }

@@ -28,6 +28,7 @@ object SavedBookHelp {
         oldBook: Book,
         newBook: Book,
         currentToc: List<BookChapter>,
+        preferCurrentToc: Boolean = false,
     ): SavedBookMigrationPlan? = synchronized(lock) {
         val oldDirectory = folder(oldBook)
         val targetDirectory = folder(newBook)
@@ -36,9 +37,13 @@ object SavedBookHelp {
             readChapterEntries(directory, "$index:")
         }
         val currentWithContent = currentToc.mapNotNull { chapter ->
-            BookHelp.getContent(newBook, chapter)?.let { content -> chapter to content }
+            val content = BookHelp.getContent(newBook, chapter)
+                ?: read(File(targetDirectory, chapter.getFileName()))
+            content?.let { chapter to it }
         }
-        val merge = mergeSavedBookChapters(newBook.bookUrl, currentToc, saved, currentWithContent)
+        val merge = mergeSavedBookChapters(
+            newBook.bookUrl, currentToc, saved, currentWithContent, preferCurrentToc
+        )
         val currentManifest = read(File(targetDirectory, "directory.json"))?.let {
             GSON.fromJsonObject<List<BookChapter>>(it).getOrNull()
         }.orEmpty()

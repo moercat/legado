@@ -156,13 +156,14 @@ object BookHelp {
 
     internal fun stageSavedBookSourceChange(
         oldBook: Book?, newBook: Book, toc: List<BookChapter>,
+        preferCurrentToc: Boolean = false,
     ): SavedBookMigrationPlan? = contentSaveFence.exclusive {
         oldBook ?: return@exclusive null
         val stored = appDb.bookDao.getBook(oldBook.bookUrl) ?: oldBook
         if (stored.type and BookType.saveDisabled != 0 || !stored.isOnLineTxt ||
             !newBook.isOnLineTxt) return@exclusive null
         SavedBookHelp.preserve(stored)
-        SavedBookHelp.stageSourceChange(stored, newBook, toc)
+        SavedBookHelp.stageSourceChange(stored, newBook, toc, preferCurrentToc)
     }
 
     internal fun finishSavedBookSourceChange(plan: SavedBookMigrationPlan?, book: Book) {

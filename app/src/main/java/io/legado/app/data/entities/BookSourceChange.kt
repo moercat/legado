@@ -4,15 +4,22 @@ import io.legado.app.data.appDb
 import io.legado.app.constant.BookType
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.addType
+import io.legado.app.help.config.AppConfig
 import io.legado.app.model.ReadBook
 
 /** Commit the new book, its chapters and memo together after source loading has succeeded. */
 fun replaceBookAfterSourceChange(
     oldBook: Book?, newBook: Book, chapters: List<BookChapter>, clearActiveReader: Boolean = true,
+    preferCurrentToc: Boolean = false,
 ) = BookHelp.withContentPublication {
     val oldFolderBook = oldBook?.copy()
     val oldChapters = oldBook?.let { appDb.bookChapterDao.getChapterList(it.bookUrl) }.orEmpty()
-    val migration = BookHelp.stageSavedBookSourceChange(oldBook, newBook, chapters)
+    val preferSourceToc = preferCurrentToc ||
+        (oldBook != null && oldBook.bookUrl != newBook.bookUrl &&
+            AppConfig.preferSourceTocOnSourceChange)
+    val migration = BookHelp.stageSavedBookSourceChange(
+        oldBook, newBook, chapters, preferSourceToc
+    )
     val committedChapters = migration?.chapters ?: chapters
     // Carry shelf ownership, groups and reading progress across every source
     // switch, even when there is no local collection to migrate.

@@ -114,16 +114,6 @@
     </item>
 
     <item
-        android:id="@+id/menu_disable_failed_sources"
-        android:title="@string/source_disable_failed"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_check_pending_sources"
-        android:title="@string/source_check_pending"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_add_book_source"
         android:icon="@drawable/ic_add"
         android:title="@string/add_book_source"

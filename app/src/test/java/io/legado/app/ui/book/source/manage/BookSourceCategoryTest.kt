@@ -20,11 +20,12 @@ class BookSourceCategoryTest {
         assertEquals(listOf(sources[5]), filterBookSourceParts(sources, BookSourceCategory.OTHER, ""))
     }
 
-    @Test fun combinesMediaAndStatusAndChecksOnlyTheVisiblePendingSources() {
+    @Test fun combinesMediaAndCheckStatusFilters() {
         assertTrue(filterBookSourceParts(sources, BookSourceCategory.NOVEL, BookSourceCheckState.NEEDS_CHECK).isEmpty())
-        val audio = filterBookSourceParts(sources, BookSourceCategory.AUDIO, "")
-        assertEquals(listOf(sources[1]), sourcesNeedingCheck(audio))
-        assertEquals(listOf(sources[1],sources[3],sources[5]), sourcesNeedingCheck(sources))
+        assertEquals(listOf(sources[1]), filterBookSourceParts(sources, BookSourceCategory.AUDIO,
+            BookSourceCheckState.NEEDS_CHECK))
+        assertEquals(listOf(sources[1], sources[3], sources[5]),
+            filterBookSourceParts(sources, BookSourceCategory.ALL, BookSourceCheckState.NEEDS_CHECK))
     }
 
     @Test fun quickPresetDoesNotFetchReadingOrDiscoveryAndHasShorterTimeout() {

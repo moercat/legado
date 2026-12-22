@@ -255,20 +255,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_disable_failed_sources -> {
-                val failed = adapter.getItems().filter { it.enabled && it.checkStatus == BookSourceCheckState.FAILED }
-                if (failed.isEmpty()) toastOnUi(R.string.source_disable_failed_empty)
-                else alert(titleResource = R.string.source_disable_failed) {
-                    setMessage(getString(R.string.source_disable_failed_confirm, failed.size))
-                    okButton { viewModel.disableSelection(failed) }
-                    cancelButton()
-                }
-            }
-            R.id.menu_check_pending_sources -> {
-                val pending = sourcesNeedingCheck(adapter.getItems())
-                if (pending.isEmpty()) toastOnUi(R.string.source_check_none_pending)
-                else checkSource(pending)
-            }
             R.id.menu_sync_premium_source -> confirmSyncPremiumSources()
             R.id.menu_add_book_source -> startActivity<BookSourceEditActivity>()
             R.id.menu_add_js_source -> startActivity<JsSourceEditActivity>()
@@ -644,8 +630,8 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     @SuppressLint("InflateParams")
-    private fun checkSource(targets: List<BookSourcePart>? = null) {
-        val selectItems = targets ?: adapter.selection
+    private fun checkSource() {
+        val selectItems = adapter.selection
         if (selectItems.isEmpty()) return
         val dialog = alert(titleResource = R.string.search_book_key) {
             val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {

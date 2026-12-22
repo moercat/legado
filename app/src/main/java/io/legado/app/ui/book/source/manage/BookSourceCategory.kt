@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.source.manage
 
 import io.legado.app.constant.BookSourceType
-import io.legado.app.data.entities.BookSourceCheckState
 import io.legado.app.data.entities.BookSourcePart
 
 /** Book-source types are an enum; book flags use a separate bitmask and must not be used here. */
@@ -21,6 +20,3 @@ internal fun filterBookSourceParts(
 ): List<BookSourcePart> = sources.filter {
     category.matches(it.bookSourceType) && (checkStatus.isEmpty() || it.checkStatus == checkStatus)
 }
-
-internal fun sourcesNeedingCheck(sources: List<BookSourcePart>): List<BookSourcePart> =
-    sources.filter { it.checkStatus == BookSourceCheckState.NEEDS_CHECK }

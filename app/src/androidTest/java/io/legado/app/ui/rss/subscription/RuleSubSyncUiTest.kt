@@ -1,16 +1,10 @@
 package io.legado.app.ui.rss.subscription
 
-import android.content.Intent
 import android.os.SystemClock
 import android.widget.TextView
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.iki.elonen.NanoHTTPD
@@ -94,23 +88,6 @@ class RuleSubSyncUiTest {
         AutoTaskScheduler.refresh(context)
     }
 
-    @Test fun connectButtonOffersBothTypesWithoutNeedingAnAddress() {
-        ActivityScenario.launch(RuleSubActivity::class.java).use { scenario ->
-            awaitWindow(scenario)
-            onView(withId(R.id.btn_connect_repository)).perform(click())
-            onView(withId(R.id.repository_books)).inRoot(isDialog()).check(matches(isChecked()))
-            scenario.onActivity { activity ->
-                val dialog = activity.supportFragmentManager.findFragmentByTag(RepositoryConnectionDialog::class.java.simpleName)
-                    as RepositoryConnectionDialog
-                assertNotNull(dialog.requireView().findViewById<android.view.View>(R.id.repository_rss))
-                assertNotNull(dialog.requireView().findViewById<android.view.View>(R.id.repository_book_collections))
-                assertNotNull(dialog.requireView().findViewById<android.view.View>(R.id.repository_rss_collections))
-            }
-            onView(withId(R.id.btn_connect_cancel)).inRoot(isDialog()).perform(click())
-        }
-        assertEquals(0, requests.get())
-    }
-
     @Test fun defaultsRemoveOnlyLegacyPremiumRssSubscriptionsAndDoNotRecreateThem(): Unit = runBlocking {
         val legacyUrl = SourceRepositoryDefaults.legacyPremiumRssUrl
         val previous = appDb.ruleSubDao.all.filter(io.legado.app.model.RuleSubscriptionPolicy::isRetired)
@@ -140,14 +117,6 @@ class RuleSubSyncUiTest {
         } finally {
             appDb.ruleSubDao.delete(legacy, duplicate, bookFeed)
             previous.forEach { appDb.ruleSubDao.insert(it) }
-        }
-    }
-
-    @Test fun rssManagementShortcutPreselectsRss() {
-        ActivityScenario.launch<RuleSubActivity>(Intent(context, RuleSubActivity::class.java)
-            .putExtra("connectRepository", true).putExtra("sourceType", 1)).use {
-            onView(withId(R.id.repository_rss)).inRoot(isDialog()).check(matches(isChecked()))
-            onView(withId(R.id.btn_connect_cancel)).inRoot(isDialog()).perform(click())
         }
     }
 

@@ -9,13 +9,14 @@ class RssArticleAdapterReuseTest {
     @Test
     fun `empty image binding clears recycled image state`() {
         val source = readProjectFile("src/main/java/io/legado/app/ui/rss/article/RssArticlesAdapter3.kt")
-        val branchStart = source.indexOf("if (imageUrl.isNullOrEmpty())")
+        val branchStart = source.indexOf("if (imageUrl.isEmpty())")
         val branchEnd = source.indexOf("return", branchStart)
         require(branchStart >= 0 && branchEnd > branchStart)
         val branch = source.substring(branchStart, branchEnd)
 
         assertTrue(branch.contains("clearImage(imageView)"))
-        assertTrue(branch.contains("layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT"))
+        assertTrue(branch.contains("setImageResource(R.drawable.image_rss_article)"))
+        assertTrue(source.contains("coverHeight(displayAspectRatio(imageUrl))"))
 
         val base = readProjectFile("src/main/java/io/legado/app/ui/rss/article/BaseRssArticlesAdapter.kt")
         assertTrue(base.contains("Glide.with(context).clear(imageView)"))

@@ -39,7 +39,6 @@ internal val rssCategoryTabs: List<Pair<RssCategory, Int>> = listOf(
     RssCategory.COMIC to R.string.rss_type_comic,
     RssCategory.IMAGE to R.string.rss_type_image,
     RssCategory.VIDEO to R.string.rss_type_video,
-    RssCategory.SOFTWARE to R.string.rss_type_software,
     RssCategory.ADULT to R.string.rss_type_r18,
 )
 

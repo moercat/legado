@@ -27,6 +27,16 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
         private val imageAspectRatio = LruCache<String, Float>(399)
         private const val KEY_NAME = "img_ar_"
         private const val SAVE_TIME = 60 * 60 * 24 * 20 //20天
+        // 统一封面比例：无封面或未知比例按 1:1 占位，极端比例收口在 4:5 ~ 16:10，保证各订阅源卡片观感一致
+        private const val DEFAULT_ASPECT_RATIO = 1f
+        private const val MIN_ASPECT_RATIO = 0.8f
+        private const val MAX_ASPECT_RATIO = 1.5f
+        private fun displayAspectRatio(url: String): Float {
+            if (url.isEmpty()) return DEFAULT_ASPECT_RATIO
+            val ratio = getImageAspectRatio(url)
+            if (ratio <= 0f) return DEFAULT_ASPECT_RATIO
+            return ratio.coerceIn(MIN_ASPECT_RATIO, MAX_ASPECT_RATIO)
+        }
         private fun getImageAspectRatio(url: String): Float {
             imageAspectRatio[url]?.let {
                 return it
@@ -53,6 +63,16 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
             cardWidth = (parentWith - (columnCount + 1) * 40) / columnCount
         }
         return ItemRssArticle3Binding.inflate(inflater, parent, false)
+    }
+
+    private fun coverHeight(ratio: Float): Int {
+        val width = if (cardWidth > 0) {
+            cardWidth
+        } else {
+            val screenWidth = context.resources.displayMetrics.widthPixels
+            ((screenWidth - (columnCount + 1) * 40) / columnCount).coerceAtLeast(1)
+        }
+        return (width * ratio).toInt()
     }
 
     @SuppressLint("CheckResult")
@@ -87,23 +107,24 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
                 tvTitle.setTextColor(context.getCompatColor(R.color.primaryText))
             }
             tvPubDate.text = item.pubDate
-            val imageUrl = item.image
+            val imageUrl = item.image.orEmpty()
             val layoutParams = imageView.layoutParams
-            if (imageUrl.isNullOrEmpty()) {
+            layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT
+            layoutParams.height = coverHeight(displayAspectRatio(imageUrl))
+            imageView.layoutParams = layoutParams
+            imageView.adjustViewBounds = false
+            if (imageUrl.isEmpty()) {
+                // 无封面的内容同样占位，保证所有订阅源卡片高度与风格统一
                 clearImage(imageView)
-                layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                imageView.layoutParams = layoutParams
+                imageView.setImageResource(R.drawable.image_rss_article)
                 return
             }
             val options = RequestOptions()
                 .set(OkHttpModelLoader.sourceOriginOption, item.origin)
             val imageRequest = ImageLoader.load(context, imageUrl)
                 .apply(options)
-                .placeholder(R.drawable.transparent_placeholder) //svg图会依靠这个进行尺寸约束
-            layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT
-            val aspectRatio = getImageAspectRatio(imageUrl)
-            if (aspectRatio == 0f) {
-                layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                .placeholder(R.drawable.image_rss_article)
+            if (getImageAspectRatio(imageUrl) == 0f) {
                 imageRequest.addListener(object : RequestListener<Drawable> {
                     override fun onLoadFailed(
                         e: GlideException?,
@@ -113,6 +134,7 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
                     ): Boolean {
                         return false
                     }
+
                     override fun onResourceReady(
                         resource: Drawable,
                         model: Any,
@@ -123,17 +145,14 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
                         val width = resource.intrinsicWidth
                         val height = resource.intrinsicHeight
                         if (width > 0 && height > 0) {
-                            val aspectRatio = height.toFloat() / width.toFloat()
-                            putImageAspectRatio(imageUrl, aspectRatio)
+                            putImageAspectRatio(imageUrl, height.toFloat() / width.toFloat())
+                            layoutParams.height = coverHeight(displayAspectRatio(imageUrl))
+                            imageView.layoutParams = layoutParams
                         }
                         return false
                     }
                 })
-            } else {
-                layoutParams.height = (cardWidth * aspectRatio).toInt()
             }
-            imageView.layoutParams = layoutParams
-            imageView.adjustViewBounds = true //自动调整ImageView的边界来适应图片的宽高比
             imageRequest.into(imageView)
         }
     }

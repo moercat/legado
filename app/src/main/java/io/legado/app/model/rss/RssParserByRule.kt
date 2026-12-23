@@ -13,6 +13,7 @@ import io.legado.app.model.analyzeRule.RuleData
 import io.legado.app.utils.NetworkUtils
 import kotlinx.coroutines.currentCoroutineContext
 import splitties.init.appCtx
+import org.jsoup.Jsoup
 import java.util.Locale
 
 @Keep
@@ -65,6 +66,15 @@ object RssParserByRule {
                 }
                 Debug.log(sourceUrl, "└$nextUrl")
             }
+            // 规则缺失/失效时自动识别常见的下一页链接（下一页、Next、rel=next 等）
+            val nextValid = nextUrl != null && (nextUrl != sortUrl || sortUrl.contains("{{page}}"))
+            if (!nextValid) {
+                val autoNext = findNextPageUrl(body, sortUrl)
+                if (!autoNext.isNullOrEmpty()) {
+                    nextUrl = autoNext
+                    Debug.log(sourceUrl, "└自动识别下一页:$nextUrl")
+                }
+            }
             val ruleTitle = analyzeRule.splitSourceRule(rssSource.ruleTitle)
             val rulePubDate = analyzeRule.splitSourceRule(rssSource.rulePubDate)
             val ruleDescription = analyzeRule.splitSourceRule(rssSource.ruleDescription)
@@ -86,6 +96,46 @@ object RssParserByRule {
             }
             return Pair(articleList, nextUrl)
         }
+    }
+
+    private fun findNextPageUrl(body: String, baseUrl: String): String? {
+        val doc = runCatching { Jsoup.parse(body, baseUrl) }.getOrNull() ?: return null
+        val selectors = listOf(
+            "a[rel=next]",
+            ".pagination a.next", ".pager a.next", ".page-numbers.next",
+            "a.next", "a.next-page", ".next-page a",
+            "a[aria-label*=下一页]", "a[aria-label*=Next]"
+        )
+        for (selector in selectors) {
+            val href = doc.selectFirst(selector)?.attr("href")?.trim().orEmpty()
+            if (href.isNotEmpty()) {
+                val next = resolveNextPageUrl(baseUrl, href)
+                if (next != null) return next
+            }
+        }
+        val nextTexts = setOf(
+            "下一页", "下页", "next", "next page", "›", "»", ">",
+            "下一页>", "下一页»", "下页>", "下页›", "next ›", "next >"
+        )
+        for (a in doc.select("a[href]")) {
+            val text = a.text().trim().lowercase()
+            if (text.isNotEmpty() && (text in nextTexts || text.startsWith("下一页"))) {
+                val next = resolveNextPageUrl(baseUrl, a.attr("href").trim())
+                if (next != null) return next
+            }
+        }
+        return null
+    }
+
+    private fun resolveNextPageUrl(baseUrl: String, href: String): String? {
+        if (href.isEmpty() || href.startsWith("#") || href.startsWith("javascript:", ignoreCase = true)
+            || href.startsWith("mailto:", ignoreCase = true)
+        ) {
+            return null
+        }
+        val next = NetworkUtils.getAbsoluteURL(baseUrl, href)
+        if (next.isBlank() || next == baseUrl) return null
+        return next
     }
 
     private fun getItem(

@@ -42,7 +42,7 @@ class RssCategoryTest {
         assertEquals(
             listOf(
                 RssCategory.ALL, RssCategory.NOVEL, RssCategory.COMIC, RssCategory.IMAGE,
-                RssCategory.VIDEO, RssCategory.SOFTWARE, RssCategory.ADULT,
+                RssCategory.VIDEO, RssCategory.ADULT,
             ),
             rssCategoryTabs.map { it.first },
         )

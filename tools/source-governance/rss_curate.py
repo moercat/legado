@@ -97,7 +97,34 @@ SELECTIONS = [
         },
     }),
 
-    ("http://m.kuaikanmanhua.com", "快看漫画", "漫画", "普通", {"single": True, "url": "https://m.kuaikanmanhua.com/"}),
+    ("http://m.kuaikanmanhua.com", "快看漫画", "漫画", "普通", {
+        "url": "https://m.kuaikanmanhua.com/",
+        "remove": ["ruleDescription", "sortUrl"],
+        "set": {
+            "header": json.dumps({"User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"}, ensure_ascii=False),
+            "ruleArticles": "a.comic-item",
+            "ruleTitle": "@js: String(result.attr('title'))",
+            "ruleLink": "@js: String(result.attr('data-href'))",
+            "ruleImage": "img@src",
+            "ruleNextPage": "",
+            "ruleContent": r"""@js:
+(function(){
+  try{
+    var doc=org.jsoup.Jsoup.parse(String(result||''));
+    var as=doc.select('a.chapter');
+    var out=['<style>body{margin:0;padding:8px;background:#fff;font-family:sans-serif}.ch{display:block;padding:12px 10px;border-bottom:1px solid #eee;color:#222;text-decoration:none;font-size:15px}</style>'];
+    for(var i=0;i<as.size();i++){
+      var a=as.get(i);
+      var href=String(a.attr('href')||'');
+      var t=String(a.attr('title')||a.text()||'').trim();
+      if(href&&t) out.push('<a class="ch" href="'+href+'">'+t+'</a>');
+    }
+    if(out.length===1) out.push('<p>未找到章节列表</p>');
+    return out.join('');
+  }catch(e){return '<p>章节列表解析失败：'+String(e)+'</p>';}
+})()""",
+        },
+    }),
     ("https://mm.sfacg.com", "SF漫画", "漫画", "普通", {
         "set": {
             "ruleArticles": "ul.tuijian_list > li", "ruleTitle": "p@text",
@@ -122,7 +149,36 @@ SELECTIONS = [
         },
         "remove": ["ruleContent", "ruleDescription"],
     }),
-    ("https://www.mwkk.cc/", "漫蛙", "漫画", "普通", {"single": True, "r18": True}),
+    ("https://www.mwkk.cc/", "漫蛙", "漫画", "普通", {
+        "r18": True,
+        "remove": ["ruleDescription", "sortUrl"],
+        "set": {
+            "ruleArticles": "#comicList .item, #gufengList .item, #vipList .item, #xuanhuanList .item",
+            "ruleTitle": ".title@text",
+            "ruleLink": "a.0@href",
+            "ruleImage": ".thumb_img@data-src",
+            "ruleNextPage": "",
+            "ruleContent": r"""@js:
+(function(){
+  try{
+    var doc=org.jsoup.Jsoup.parse(String(result||''));
+    var as=doc.select('a.chapter-item');
+    var out=['<style>body{margin:0;padding:8px;background:#fff;font-family:sans-serif}.ch{display:block;padding:11px 10px;border-bottom:1px solid #eee;color:#222;text-decoration:none;font-size:15px}.m{color:#999;font-size:12px;margin-left:8px}</style>'];
+    for(var i=0;i<as.size();i++){
+      var a=as.get(i);
+      var href=String(a.attr('href')||'');
+      var t=String(a.attr('data-title')||'').trim();
+      if(!t){var n=a.select('.chapter-name'); t=n.isEmpty()?'':n.text().trim();}
+      var meta=a.select('.chapter-meta');
+      var ms=meta.isEmpty()?'':meta.text().trim();
+      if(href&&t) out.push('<a class="ch" href="'+href+'">'+t+'<span class="m">'+ms+'</span></a>');
+    }
+    if(out.length===1) out.push('<p>未找到章节列表</p>');
+    return out.join('');
+  }catch(e){return '<p>章节列表解析失败：'+String(e)+'</p>';}
+})()""",
+        },
+    }),
 
     # ---------- R18 图片 ----------
     ("https://siwake.cc/", "丝袜客", "图片", "精品", {"r18": True}),
@@ -281,6 +337,7 @@ SELECTIONS = [
         "r18": True,
         "set": {
             "type": 2,
+            "sortUrl": "首页::https://wm.0t04.com\n中文字幕::https://wm.0t04.com/vbssf/\n无码::https://wm.0t04.com/mjmny/\n有码::https://wm.0t04.com/pyytt/\n国产精品::https://wm.0t04.com/rmkcc/\n欧美精品::https://wm.0t04.com/xhwud/\n动漫精品::https://wm.0t04.com/hcmjn/\n抖阴短片::https://wm.0t04.com/tdhif/\n女优明星::https://wm.0t04.com/ljnvj/\n自拍偷拍::https://wm.0t04.com/ffqtu/",
             "ruleArticles": "div.entry-cards > div.entry-card",
             "ruleTitle": "div.entry-title@a@text",
             "ruleLink": "a.entry-thumb@href", "ruleImage": "img@src",

@@ -28,6 +28,12 @@ class BookSourceCategoryTest {
             filterBookSourceParts(sources, BookSourceCategory.ALL, BookSourceCheckState.NEEDS_CHECK))
     }
 
+    @Test fun sharesExploreTypeTabOrderWithBookSourceFilter() {
+        assertEquals(listOf(BookSourceCategory.NOVEL, BookSourceCategory.ALL,
+            BookSourceCategory.IMAGE, BookSourceCategory.VIDEO, BookSourceCategory.AUDIO,
+            BookSourceCategory.FILE, BookSourceCategory.OTHER), bookSourceCategoryTabs.map { it.first })
+    }
+
     @Test fun quickPresetDoesNotFetchReadingOrDiscoveryAndHasShorterTimeout() {
         val quick = io.legado.app.model.SourceCheckPreset.QUICK
         val full = io.legado.app.model.SourceCheckPreset.FULL

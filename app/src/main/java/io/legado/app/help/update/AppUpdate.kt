@@ -30,7 +30,8 @@ object AppUpdate {
         val alternateMirrorDownloadUrl: String? = null,
         val size: Long = 0L,
         val createdAt: Long = 0L,
-        val isBeta: Boolean = false
+        val isBeta: Boolean = false,
+        val sha256: String? = null
     )
 
     interface AppUpdateInterface {

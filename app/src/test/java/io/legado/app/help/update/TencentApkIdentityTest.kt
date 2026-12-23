@@ -57,5 +57,7 @@ class TencentApkIdentityTest {
         assertNull(TencentApkIdentity.parse("../../release.apk"))
         assertNull(TencentApkIdentity.parse("legado-formal-release-vc2147483648-$hash.apk"))
         assertNull(FormalApkName.parse("legado-formal-release-vc38523-invalid.apk"))
+        assertNull(FormalApkName.parse("legado-formal-release-vc38523-${"a".repeat(13)}.apk"))
+        assertNull(TestApkName.parse("legado-test-50000-${"a".repeat(63)}.apk"))
     }
 }

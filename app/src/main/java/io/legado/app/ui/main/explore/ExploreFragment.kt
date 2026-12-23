@@ -30,6 +30,7 @@ import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.book.source.manage.BookSourceCategory
+import io.legado.app.ui.book.source.manage.bookSourceCategoryTabs
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
@@ -201,15 +202,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         if (renderingTabs || !isAdded) return
         renderingTabs = true
         try {
-            val categories = listOf(
-                BookSourceCategory.NOVEL to R.string.explore_type_novel,
-                BookSourceCategory.ALL to R.string.explore_type_all,
-                BookSourceCategory.IMAGE to R.string.explore_type_image,
-                BookSourceCategory.VIDEO to R.string.explore_type_video,
-                BookSourceCategory.AUDIO to R.string.explore_type_audio,
-                BookSourceCategory.FILE to R.string.explore_type_file,
-                BookSourceCategory.OTHER to R.string.explore_type_other,
-            )
+            val categories = bookSourceCategoryTabs
             binding.sourceTypeTabs.clearOnTabSelectedListeners()
             binding.sourceTypeTabs.removeAllTabs()
             categories.forEach { (category, label) ->

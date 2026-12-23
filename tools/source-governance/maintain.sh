@@ -50,7 +50,7 @@ fi
 
 echo "== 6. 汇总 =="
 python3 report.py
-cp -f out/可用书源.json out/源列表.json
+echo "提示：report.py 产物为 out/可用书源.json 等候选结果，不会覆盖人工维护的 out/源列表.json"
 python3 snapshot.py --books-only
 
 if [[ "${*:-}" == *"--upload"* ]]; then

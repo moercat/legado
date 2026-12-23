@@ -23,6 +23,7 @@ class TestUpdateManifestTest {
         assertEquals("修复和优化", info.updateLog)
         assertEquals(50000000L, info.size)
         assertTrue(info.isBeta)
+        assertEquals(hash, info.sha256)
         assertNull(info.backupDownloadUrl)
     }
 
@@ -55,8 +56,12 @@ class TestUpdateManifestTest {
         val info = parse(mapOf("fileName" to short, "downloadUrl" to base + short))
             .select("com.legado.app.debug", 1, 34)!!
         assertEquals(base + short, info.downloadUrl)
+        assertEquals(hash, info.sha256)
         assertThrows(IllegalArgumentException::class.java) {
             parse(mapOf("fileName" to short, "downloadUrl" to base + short, "sha256" to "cd".repeat(32)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parse(mapOf("fileName" to short, "downloadUrl" to base + short, "sha256" to hash.take(12)))
         }
         assertNull(TestApkName.parse("legado-test-50000-abc.apk"))
     }

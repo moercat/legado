@@ -31,6 +31,7 @@ class TencentUpdateManifestTest {
         assertEquals(base + file, info?.downloadUrl)
         assertFalse(info?.isBeta == true)
         assertEquals("3.26121100", info?.tagName)
+        assertEquals("ab".repeat(32), info?.sha256)
     }
 
     @Test fun `formal manifest rejects package and directory mismatches`() {
@@ -55,10 +56,18 @@ class TencentUpdateManifestTest {
             base + "legado-formal-latest.json"
         )
         assertEquals(base + short, manifest.select("com.legado.app.release", 0L, 34)?.downloadUrl)
+        assertEquals("ab".repeat(32), manifest.select("com.legado.app.release", 0L, 34)?.sha256)
         assertThrows(IllegalArgumentException::class.java) {
             TencentUpdateManifest.parse(
                 json(mapOf("fileName" to short, "downloadUrl" to base + short,
                     "sha256" to "cd".repeat(32))),
+                base + "legado-formal-latest.json"
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TencentUpdateManifest.parse(
+                json(mapOf("fileName" to short, "downloadUrl" to base + short,
+                    "sha256" to "ab".repeat(6))),
                 base + "legado-formal-latest.json"
             )
         }

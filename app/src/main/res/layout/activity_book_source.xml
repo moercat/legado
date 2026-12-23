@@ -14,13 +14,15 @@
         app:displayHomeAsUp="true"
         app:title="@string/book_source" />
 
-    <androidx.appcompat.widget.AppCompatSpinner
+    <com.google.android.material.tabs.TabLayout
         android:id="@+id/source_media_filter"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
+        android:minHeight="42dp"
         android:contentDescription="@string/source_media_filter"
-        android:entries="@array/source_media_options"
-        android:spinnerMode="dropdown" />
+        app:tabMode="scrollable"
+        app:tabGravity="start"
+        app:tabIndicatorFullWidth="false" />
 
     <androidx.appcompat.widget.AppCompatSpinner
         android:id="@+id/check_status_filter"

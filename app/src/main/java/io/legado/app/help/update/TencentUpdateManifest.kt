@@ -14,6 +14,7 @@ internal data class TencentUpdateManifest(
     val minSdk: Int,
     val createdAt: Long,
     val changelog: String,
+    val sha256: String,
 ) {
     fun select(packageName: String, currentCode: Long, sdk: Int): AppUpdate.UpdateInfo? {
         require(this.packageName == packageName) { "正式包包名不匹配" }
@@ -27,6 +28,7 @@ internal data class TencentUpdateManifest(
             size = size,
             createdAt = createdAt,
             isBeta = false,
+            sha256 = sha256,
         )
     }
 
@@ -40,7 +42,8 @@ internal data class TencentUpdateManifest(
             val fileName = obj["fileName"].asString
             val hash = obj["sha256"].asString
             val parsed = FormalApkName.parse(fileName)
-            require(parsed?.versionCode == code && hash.startsWith(parsed.sha256)) {
+            require(isValidFullApkSha256(hash) && parsed?.versionCode == code &&
+                hash.startsWith(parsed.sha256)) {
                 "正式包文件名或校验码无效"
             }
             val endpoint = manifestUrl.toHttpUrl()
@@ -53,7 +56,7 @@ internal data class TencentUpdateManifest(
             require(versionName.isNotBlank() && versionName.length < 100) { "正式包版本名无效" }
             return TencentUpdateManifest(
                 packageName, code, versionName, download.toString(), fileName, size, sdk,
-                obj["createdAt"].asLong, obj["changelog"].asString.take(32_000)
+                obj["createdAt"].asLong, obj["changelog"].asString.take(32_000), hash
             )
         }
     }

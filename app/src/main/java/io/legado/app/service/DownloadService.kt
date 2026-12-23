@@ -111,20 +111,23 @@ class DownloadService : BaseService() {
                 intent.getStringExtra("url"),
                 intent.getStringExtra("fileName"),
                 intent.getBooleanExtra("isAppUpdate", false),
-                intent.getIntExtra("notificationId", 0)
+                intent.getIntExtra("notificationId", 0),
+                intent.getStringExtra("sha256")
             )
 
             IntentAction.play -> {
                 val id = intent.getLongExtra("downloadId", 0)
                 val fileName = intent.getStringExtra("fileName")
+                val sha256 = intent.getStringExtra("sha256")
                 when (downloads[id]?.state) {
-                    DownloadState.COMPLETED -> openDownload(id, downloads[id]?.fileName)
+                    DownloadState.COMPLETED -> openDownload(id, downloads[id]?.fileName,
+                        downloads[id]?.sha256)
                     DownloadState.CANCELED -> toastOnUi("下载已取消")
                     DownloadState.FAILED -> toastOnUi("下载失败")
                     null -> if (fileName.isNullOrBlank()) {
                         toastOnUi("未完成,下载的文件夹Download")
                     } else {
-                        openDownload(id, fileName)
+                        openDownload(id, fileName, sha256)
                     }
 
                     else -> toastOnUi("未完成,下载的文件夹Download")
@@ -153,7 +156,8 @@ class DownloadService : BaseService() {
         url: String?,
         fileName: String?,
         isAppUpdate: Boolean,
-        preferredNotificationId: Int = 0
+        preferredNotificationId: Int = 0,
+        sha256: String? = null
     ) {
         if (url == null || fileName == null) {
             if (downloads.isEmpty()) {
@@ -182,7 +186,8 @@ class DownloadService : BaseService() {
                     url,
                     fileName,
                     allocateNotificationId(url, fileName, preferredNotificationId),
-                    isAppUpdate
+                    isAppUpdate,
+                    sha256
                 )
             queryState()
             if (upStateJob == null) {
@@ -226,7 +231,8 @@ class DownloadService : BaseService() {
             lifecycleScope.launch {
                 try {
                     val uri = requireNotNull(downloadManager.getUriForDownloadedFile(downloadId))
-                    val file = TestApkVerifier.verify(this@DownloadService, uri, downloadInfo.fileName)
+                    val file = TestApkVerifier.verify(this@DownloadService, uri,
+                        downloadInfo.fileName, downloadInfo.sha256)
                     completeDownload(downloadInfo, file)
                 } catch (error: CancellationException) {
                     throw error
@@ -244,7 +250,7 @@ class DownloadService : BaseService() {
     private fun completeDownload(downloadInfo: DownloadInfo, verifiedFile: File? = null) {
         downloadInfo.state = DownloadState.COMPLETED
         if (verifiedFile != null) openFileUri(Uri.fromFile(verifiedFile), IntentType.from(downloadInfo.fileName))
-        else openDownload(downloadInfo.id, downloadInfo.fileName)
+        else openDownload(downloadInfo.id, downloadInfo.fileName, downloadInfo.sha256)
         updateTerminalNotification(
             downloadInfo,
             if (downloadInfo.isAppUpdate) {
@@ -404,13 +410,13 @@ class DownloadService : BaseService() {
     /**
      * 打开下载文件
      */
-    private fun openDownload(downloadId: Long, fileName: String?) {
+    private fun openDownload(downloadId: Long, fileName: String?, sha256: String? = null) {
         if (fileName != null && isTencentApk(fileName)) {
             if (!installingIds.add(downloadId)) return
             lifecycleScope.launch {
                 try {
                     val uri = requireNotNull(downloadManager.getUriForDownloadedFile(downloadId))
-                    val file = TestApkVerifier.verify(this@DownloadService, uri, fileName)
+                    val file = TestApkVerifier.verify(this@DownloadService, uri, fileName, sha256)
                     openFileUri(Uri.fromFile(file), IntentType.from(fileName))
                 } catch (error: CancellationException) {
                     throw error
@@ -486,6 +492,7 @@ class DownloadService : BaseService() {
                         servicePendingIntent<DownloadService>(action, downloadInfo.id.toInt()) {
                             putExtra("downloadId", downloadInfo.id)
                             putExtra("fileName", downloadInfo.fileName)
+                            putExtra("sha256", downloadInfo.sha256)
                             if (action == IntentAction.start) {
                                 putExtra("url", downloadInfo.url)
                                 putExtra("isAppUpdate", downloadInfo.isAppUpdate)
@@ -588,6 +595,7 @@ class DownloadService : BaseService() {
         val fileName: String,
         val notificationId: Int,
         val isAppUpdate: Boolean,
+        val sha256: String? = null,
         val startTime: Long = System.currentTimeMillis(),
         var progress: Int = 0,
         var max: Int = 0,

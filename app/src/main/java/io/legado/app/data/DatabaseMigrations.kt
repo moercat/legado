@@ -32,14 +32,24 @@ object DatabaseMigrations {
     /** Remove the auto-seeded repository subscriptions from the retired rule-subscription feature. */
     private val migration_114_115 = object : Migration(114, 115) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("""DELETE FROM ruleSubs WHERE url IN (
-                'https://www.yckceo.com/yuedu/shuyuan/index.html',
-                'https://www.yckceo.com/yuedu/shuyuans/index.html',
-                'https://www.yckceo.com/yuedu/rss/index.html',
-                'https://www.yckceo.com/yuedu/rsss/index.html',
-                'http://124.220.71.133:8081/var/legado-premium-books.json',
-                'http://124.220.71.133:8081/var/legado-premium-rss.json'
-            )""".trimIndent())
+            db.execSQL("""DELETE FROM ruleSubs WHERE
+                rtrim(trim(url), '/') IN (
+                    'https://www.yckceo.com/yuedu/shuyuan/index.html',
+                    'https://www.yckceo.com/yuedu/shuyuans/index.html',
+                    'https://www.yckceo.com/yuedu/rss/index.html',
+                    'https://www.yckceo.com/yuedu/rsss/index.html',
+                    'http://124.220.71.133:8081/var/legado-premium-books.json',
+                    'http://124.220.71.133:8081/var/legado-premium-rss.json'
+                )
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/shuyuan/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/shuyuans/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/rss/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/rsss/index.html%'
+                OR trim(url) LIKE 'http://124.220.71.133:8081/var/legado-premium-books.json%'
+                OR trim(url) LIKE 'http://124.220.71.133:8081/var/legado-premium-rss.json%'
+                OR trim(url) LIKE 'https://124.220.71.133:8081/var/legado-premium-books.json%'
+                OR trim(url) LIKE 'https://124.220.71.133:8081/var/legado-premium-rss.json%'
+            """.trimIndent())
         }
     }
 

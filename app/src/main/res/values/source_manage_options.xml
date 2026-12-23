@@ -9,15 +9,6 @@
     <string name="explore_type_audio">音频</string>
     <string name="explore_type_file">文件</string>
     <string name="explore_type_other">其他</string>
-    <string-array name="source_media_options">
-        <item>全部类型</item>
-        <item>小说 · 文本</item>
-        <item>图片 · 漫画</item>
-        <item>视频</item>
-        <item>音频 · 听书</item>
-        <item>文件 · 下载</item>
-        <item>其他类型</item>
-    </string-array>
     <string name="source_check_quick">快速筛选</string>
     <string name="source_check_full">完整校验</string>
     <string name="source_check_preset_hint">快速筛选：只校验搜索，单源最长 15 秒，通过不代表正文可读。完整校验：搜索、发现、详情、目录和正文，单源最长 60 秒。可继续自定义。</string>

@@ -1,7 +1,45 @@
-# 书源治理（yckceo 源仓库 → legado 可用集）
+# 书源治理（yckceo 源仓库 → legado 精品书源）
 
-用 **legado 自己的规则引擎**（真实 App + 真实网络）判定每个书源能不能走完
-「搜索 → 详情 → 目录 → 正文」，而不是静态看字段。产出可直接导入的可用源清单。
+用 **legado 自己的规则引擎**（真实 App + 真实网络）校验书源，筛选出可直接导入的精品清单。
+当前对外发布的精品书源清单为 `out/源列表.json`，托管在：
+
+```
+http://124.220.71.133:8081/var/legado-premium-books.json   # 书源
+```
+
+## 当前产物
+
+| 文件 | 说明 |
+|---|---|
+| `out/源列表.json` | 当前精品书源清单，**480 条**，可直接导入；也是上传到文件服务的文件 |
+| `out/订阅源列表.json` | 订阅源（RSS/资讯）清单，**1361 条**，按 URL 可达性筛选，保留备用 |
+| `out/订阅源明细.csv` | 订阅源逐条判定明细 |
+| `out/合集评分.csv` | yckceo 合集按实测可用率评分快照 |
+| `out/manifest.json` | 当前清单条数与生成信息 |
+| `out/使用说明.md` | 导入、发布与维护说明 |
+
+当前 `源列表.json` 的构成：
+
+- 类型：小说 425、漫画 44、听书 9、影视 2
+- 质量：精品 367、普通 113
+- 付费属性：正版付费 34、免费阅读 398、仅搜书 1
+- 分组规范：`小说/漫画/听书/影视` + `精品/普通` + `正版付费/免费阅读`（必要时 `仅搜书`）
+
+`out/可用书源.json`、`out/可用书源_全部变体.json`、`out/待复核书源.json`、`out/治理明细.csv`、`out/202*/` 属于旧筛选流程或日期快照的本地中间产物，已写入 `.gitignore`，可按需重建，不是当前发布清单。
+
+## 与 App 的对接（精品源）
+
+- 入口：书源管理 → 菜单「精品源导入」，直接打开原有网络导入预览，确认后导入。
+- 不再自动写入规则订阅表，也没有后台自动同步；规则订阅页保持 fork 原样，只保留用户手动添加的规则订阅。
+- 数据库升级到 115 时，114→115 迁移会清理旧定制写入的源仓库/精品源订阅记录（兼容空格、尾部斜杠、query/fragment、http/https 等变体）。
+- 旧的精品订阅源地址 `legado-premium-rss.json` 已废弃；`out/订阅源列表.json` 仍可作为普通订阅源清单手动导入，不参与自动订阅。
+- 更新清单后上传并回读校验：
+
+```bash
+curl -sS -X POST --data-binary @out/源列表.json \
+  "http://124.220.71.133:8081/var/upload?filename=legado-premium-books.json" \
+  -w '\nHTTP %{http_code}\n'
+```
 
 ## 判定标准（对齐 App 内 `CheckSourceService`）
 
@@ -14,7 +52,13 @@
 
 至少一个入口路径完成所选检查，且没有规则错误才会 `PASSED`。网络、HTTP 限流/登录、超时、空搜索结果都归为需复查，避免把临时波动当作永久失效；真实规则错误、目录空、正文空才判 `FAILED`。搜索失败后仍会独立尝试发现，并会在有限范围内换关键词、书籍和免费章节。
 
-## 流程
+除自动校验外，当前清单还做过字段级语义校验、发现页单独实测、命名与分组规范化，以及无法适配/弹窗/非目标类型源的剔除。适配与字段实测经验见项目 Skill：
+
+```
+.opencode/skills/legado-book-source-adaptation/
+```
+
+## 旧 yckceo 自动筛选流程
 
 ```
 crawl_list.py       # 61 页单源 + 9 页合集 → items.jsonl
@@ -22,10 +66,13 @@ batch_fetch.py      # 单源：走站方合并接口 /yuedu/shuyuan/jsons?id=a-b
                     # 合集：逐条 /yuedu/shuyuans/json/id/{id}.json（302 到 jsDelivr，快）
 expand.py           # 展开单源+合集 → 按 bookSourceUrl 去重 → candidates.jsonl
 check_sources.py    # 送进模拟器里的 legado，跑真实校验 → check_results.jsonl
-report.py           # → out/可用书源.json、out/治理明细.csv、out/合集评分.csv
+report.py           # → out/可用书源.json、out/待复核书源.json、out/治理明细.csv、out/合集评分.csv
+maintain.sh         # 增量重爬 + 校验 + 汇总 + 可选上传
 ```
 
-## 关键实现细节
+> 注意：`report.py` 生成的是旧自动筛选结果 `out/可用书源.json`，**不会覆盖**人工筛选维护的 `out/源列表.json`；`maintain.sh` 也不会再把两者互相拷贝。需要更新发布清单时，先复核/合并候选结果，再核对条数、MD5 和关键分组后上传。
+
+### 关键实现细节
 
 - 站方单文件接口会被限流（长连接挂起），批量合并接口稳定。
 - App 侧通过 Web 服务（1122）驱动：
@@ -36,49 +83,13 @@ report.py           # → out/可用书源.json、out/治理明细.csv、out/合
 - 校验批次最多 8 路并发，同站点串行；同域候选会交错排队，取消仍沿用 App 的会话生命周期。
 - `CheckSource.timeout` 存在 `caches` 表 `checkSourceTimeout`（毫秒）。
 
-## 磁盘占用（已清理）
+## 中间数据
 
-原始下载的 `sources/`（4.0GB，主要是 819 个合集 JSON）已删除，全部信息压缩进：
-
-| 保留 | 大小 | 作用 |
-|---|---|---|
-| `candidates.jsonl` | 160MB | 27692 个唯一书源的完整定义 + 元数据（去重后的全量，可重算/重送检） |
-| `state/rss_all.jsonl` | 12MB | 3126 个唯一订阅源的完整定义 |
-| `check_results.jsonl` | 3.2MB | 逐条校验结论（续跑用） |
-| `items.jsonl` / `items_prev.jsonl` | 6MB | 站点清单，用于增量 diff |
-| `out/` | 49MB | 最终产物与快照 |
-
-总计 **约 242MB**。`expand.py` 已改成**增量合并**：即使 `sources/` 不存在，
-也会以 `candidates.jsonl` 为基线，不会清空结果；需要重新下载原始文件时跑
-`batch_fetch.py` / `rss_fetch.py` 即可（文件会重新出现在 `sources/`，用完可再删）。
-
-## 与 App 的对接（精品源）
-
-App 只内置「精品书源」订阅，指向文件服务上的书源清单：
-
-```
-http://124.220.71.133:8081/var/legado-premium-books.json   # 书源
-```
-
-- 入口：书源管理 → 菜单「同步精品书源」，或规则订阅页里的「精品源 · 书源」。
-- 首次启动会 `ensureDefaults()` 自动创建书源订阅（`autoUpdate=true, interval=24h`），
-  与 yckceo 默认项分开记账（`premiumSourceRepository:1`），不会影响用户对默认项的增删。
-- 普通 yckceo 书源、合集和订阅源入口保留为手动订阅，默认不后台拉取；需要时可在规则订阅页单独开启。
-- 更新清单后执行 `./maintain.sh --upload` 覆盖上传，App 下次同步即生效。
-- 精品订阅源（RSS）已移除：维护脚本不再抓取、探测或上传 RSS 清单；App 升级后清理旧清单订阅，并阻止备份恢复的旧订阅重新拉取。已经导入的 RSS 规则、文章及收藏保留，普通订阅源仍可手动接入。
-- `rss_fetch.py`、`rss_expand_check.py` 作为独立工具保留，需要时手动运行，不参与精品书源维护。
-
-## 产物
-
-| 文件 | 说明 |
-|---|---|
-| `out/可用书源.json` | 实测 PASSED，且按站点去重（同站保留字段最完整的一条），可直接导入 |
-| `out/治理明细.csv` | 全量逐一 verdict + 失败原因 |
-| `out/合集评分.csv` | 每个合集按成员实测通过率打分 |
-| `check_results.jsonl` | 原始结果（可续跑） |
+原始下载的 `sources/`、`candidates.jsonl`、`check_results.jsonl`、`items.jsonl`、`state/` 等大文件按需生成并已被 `.gitignore` 忽略。`expand.py` 采用增量合并：即使 `sources/` 不存在，也会以已有 `candidates.jsonl` 为基线；需要重新下载原始文件时运行 `batch_fetch.py` / `rss_fetch.py` 即可。
 
 ## 注意
 
 - 校验结果依赖**运行时的网络环境**。需复查表示这次无法可靠判定；不可直接用它清理源。
-- 「内容异常」目前只覆盖**正文为空**；广告插入、乱码、防盗替换需要正文抽样才能判定，
-  未纳入本流程。
+- 「内容异常」自动流程目前只覆盖**正文为空**；广告插入、乱码、防盗替换需要正文抽样才能判定，未纳入自动流程。
+- 发现页需要单独实测；发现失败或待复查时关闭 `enabledExplore` 并清空 `exploreUrl`，保留书源本身。
+- `rss_fetch.py`、`rss_expand_check.py` 作为独立工具保留，需要时手动运行，不参与精品书源发布。

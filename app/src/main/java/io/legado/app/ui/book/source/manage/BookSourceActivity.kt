@@ -20,6 +20,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppLog
@@ -185,19 +186,10 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         initSearchView()
         val savedSearch = savedInstanceState?.getString("sourceSearch")
         savedSearch?.let { searchView.setQuery(it, false) }
-        mediaCategory = BookSourceCategory.entries.getOrElse(savedInstanceState?.getInt("sourceMediaFilter") ?: 0) {
+        mediaCategory = BookSourceCategory.entries.getOrElse(savedInstanceState?.getInt("sourceMediaFilter") ?: BookSourceCategory.ALL.ordinal) {
             BookSourceCategory.ALL
         }
-        binding.sourceMediaFilter.setSelection(mediaCategory.ordinal)
-        binding.sourceMediaFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val category = BookSourceCategory.entries.getOrElse(position) { BookSourceCategory.ALL }
-                if (category == mediaCategory) return
-                mediaCategory = category
-                upBookSource(searchView.query?.toString())
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
+        renderMediaFilterTabs()
         checkStatusFilter = if (showCheckStatus) {
             savedInstanceState?.getInt("checkStatusFilter")
                 ?.coerceIn(0, checkStatuses.lastIndex) ?: 0
@@ -227,6 +219,28 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         if (!LocalConfig.bookSourcesHelpVersionIsLast) {
             showHelp("SourceMBookHelp")
         }
+    }
+
+    private fun renderMediaFilterTabs() {
+        binding.sourceMediaFilter.clearOnTabSelectedListeners()
+        binding.sourceMediaFilter.removeAllTabs()
+        bookSourceCategoryTabs.forEach { (category, label) ->
+            binding.sourceMediaFilter.addTab(
+                binding.sourceMediaFilter.newTab().setText(label).setTag(category),
+                category == mediaCategory
+            )
+        }
+        binding.sourceMediaFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                val category = tab.tag as BookSourceCategory
+                if (category == mediaCategory) return
+                mediaCategory = category
+                upBookSource(searchView.query?.toString())
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

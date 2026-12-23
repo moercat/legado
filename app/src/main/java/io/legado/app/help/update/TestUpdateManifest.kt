@@ -10,8 +10,8 @@ internal data class TestApkName(val versionCode: Long, val sha256: String) {
 
     companion object {
         fun parse(name: String): TestApkName? {
-            val match = Regex("legado-test-([1-9][0-9]{0,9})-([a-f0-9]{12,64})\\.apk").matchEntire(name)
-                ?: return null
+            val match = Regex("legado-test-([1-9][0-9]{0,9})-([a-f0-9]{12}|[a-f0-9]{64})\\.apk")
+                .matchEntire(name) ?: return null
             val code = match.groupValues[1].toLong()
             if (code > 2_100_000_000L) return null
             return TestApkName(code, match.groupValues[2])
@@ -25,7 +25,7 @@ internal data class FormalApkName(val versionCode: Long, val sha256: String) {
 
     companion object {
         fun parse(name: String): FormalApkName? {
-            val match = Regex("legado-formal-release-vc([1-9][0-9]{0,9})-([a-f0-9]{12,64})\\.apk")
+            val match = Regex("legado-formal-release-vc([1-9][0-9]{0,9})-([a-f0-9]{12}|[a-f0-9]{64})\\.apk")
                 .matchEntire(name) ?: return null
             val code = match.groupValues[1].toLong()
             if (code > 2_100_000_000L) return null
@@ -33,6 +33,9 @@ internal data class FormalApkName(val versionCode: Long, val sha256: String) {
         }
     }
 }
+
+internal fun isValidFullApkSha256(value: String): Boolean =
+    value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
 
 /** Both channels keep their established package and signer, including first-time installs. */
 internal data class TencentApkIdentity(
@@ -74,14 +77,15 @@ internal data class TestUpdateManifest(
     val size: Long,
     val minSdk: Int,
     val createdAt: Long,
-    val changelog: String
+    val changelog: String,
+    val sha256: String,
 ) {
     fun select(packageName: String, currentCode: Long, sdk: Int): AppUpdate.UpdateInfo? {
         require(this.packageName == packageName) { "测试包包名不匹配" }
         if (versionCode <= currentCode) return null
         require(minSdk <= sdk) { "新测试包需要 Android API $minSdk 或更高版本" }
         return AppUpdate.UpdateInfo(versionName, changelog, downloadUrl, fileName,
-            size = size, createdAt = createdAt, isBeta = true)
+            size = size, createdAt = createdAt, isBeta = true, sha256 = sha256)
     }
 
     companion object {
@@ -92,7 +96,8 @@ internal data class TestUpdateManifest(
             val hash = obj["sha256"].asString
             val name = obj["fileName"].asString
             val parsed = TestApkName.parse(name)
-            require(parsed?.versionCode == code && hash.startsWith(parsed.sha256)) {
+            require(isValidFullApkSha256(hash) && parsed?.versionCode == code &&
+                hash.startsWith(parsed.sha256)) {
                 "测试包文件名或校验码无效"
             }
             val endpoint = manifestUrl.toHttpUrl()
@@ -105,7 +110,7 @@ internal data class TestUpdateManifest(
             require(versionName.isNotBlank() && versionName.length < 100) { "测试包版本名无效" }
             return TestUpdateManifest(obj["packageName"].asString, code, versionName,
                 download.toString(), name, size, sdk, obj["createdAt"].asLong,
-                obj["changelog"].asString.take(32_000))
+                obj["changelog"].asString.take(32_000), hash)
         }
     }
 }

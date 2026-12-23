@@ -8,9 +8,6 @@ sources/
 state/
 *.log
 
-# 产物中可重建/体积较大的部分
-out/待复核书源.json
-out/可用书源.json
-out/可用书源_全部变体.json
-out/治理明细.csv
-out/202*/
+# 生成的书源清单、订阅清单和统计结果不入库，仅保留使用说明
+out/*
+!out/使用说明.md

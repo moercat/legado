@@ -15,8 +15,17 @@ import java.security.MessageDigest
 internal object TestApkVerifier {
     /** Copy to private storage before verification so public Download files cannot change afterwards. */
     @Suppress("DEPRECATION")
-    suspend fun verify(context: Context, uri: Uri, name: String): File = withContext(Dispatchers.IO) {
+    suspend fun verify(
+        context: Context,
+        uri: Uri,
+        name: String,
+        expectedFullSha256: String? = null,
+    ): File = withContext(Dispatchers.IO) {
         val expected = requireNotNull(TencentApkIdentity.parse(name)) { "安装包名称无效" }
+        if (expectedFullSha256 != null) {
+            require(isValidFullApkSha256(expectedFullSha256) &&
+                expectedFullSha256.startsWith(expected.sha256)) { "安装包校验码无效" }
+        }
         val directory = File(context.cacheDir, "test_updates").apply { mkdirs() }
         val target = File(directory, name)
         val part = File.createTempFile("download-", ".part", directory)
@@ -38,7 +47,13 @@ internal object TestApkVerifier {
                     }
                 }
             }
-            require(digest.digest().hex().startsWith(expected.sha256)) { "测试包校验失败，请重新下载" }
+            val actual = digest.digest().hex()
+            val valid = if (expectedFullSha256 != null) {
+                actual == expectedFullSha256
+            } else {
+                actual.startsWith(expected.sha256)
+            }
+            require(valid) { "测试包校验失败，请重新下载" }
             // The platform parser expects an .apk extension on some Android versions.
             check(part.renameTo(target)) { "无法保存测试包" }
             val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES

@@ -14,7 +14,6 @@ import io.legado.app.help.book.removeAllBookType
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.StrResponse
 import io.legado.app.help.source.getBookType
-import io.legado.app.help.source.NonInteractiveSourceCheck
 import io.legado.app.help.source.SuppressSourceNavigation
 import io.legado.app.help.source.SourceAffinity
 import io.legado.app.model.Debug
@@ -60,7 +59,7 @@ object WebBook {
         filter: ((name: String, author: String, kind: String?) -> Boolean)? = null,
         shouldBreak: ((size: Int) -> Boolean)? = null
     ): ArrayList<SearchBook> = SourceAffinity.search(bookSource, key, page) {
-        withContext(SuppressSourceNavigation + NonInteractiveSourceCheck) {
+        withContext(SuppressSourceNavigation) {
             if (bookSource.isJsSource()) {
                 return@withContext JsSourceBook.searchAwait(bookSource, key, page, filter)
             }
@@ -137,7 +136,7 @@ object WebBook {
         bookSource: BookSource,
         url: String,
         page: Int? = 1,
-    ): ArrayList<SearchBook> = withContext(SuppressSourceNavigation + NonInteractiveSourceCheck) {
+    ): ArrayList<SearchBook> = withContext(SuppressSourceNavigation) {
         if (bookSource.isJsSource()) {
             return@withContext JsSourceBook.exploreAwait(bookSource, url, page)
         }

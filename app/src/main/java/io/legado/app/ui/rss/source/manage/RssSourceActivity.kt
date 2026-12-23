@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
+const val PREMIUM_RSS_URL = "http://124.220.71.133:8081/var/legado-premium-rss.json"
+
 /**
  * 订阅源管理
  */
@@ -132,6 +134,9 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
             }
 
             R.id.menu_import_onLine -> showImportDialog()
+            R.id.menu_sync_premium_rss_source -> showDialogFragment(
+                ImportRssSourceDialog(PREMIUM_RSS_URL)
+            )
             R.id.menu_import_qr -> qrCodeResult.launch()
             R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
             R.id.menu_import_default -> viewModel.importDefault()

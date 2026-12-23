@@ -59,6 +59,12 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_sync_premium_rss_source"
+        android:icon="@drawable/ic_import"
+        android:title="@string/premium_source_import"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_import_qr"
         android:icon="@drawable/ic_import"
         android:title="@string/import_by_qr_code"

@@ -11,6 +11,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.R
@@ -46,7 +47,11 @@ class MyPageCustomizationTest {
     private val savedLocal = LocalConfig.all
     private var scenario: ActivityScenario<MainActivity>? = null
     private var moreActivity: ConfigActivity? = null
-    private val defaults = emptySet<String>()
+    private val defaults = setOf(
+        "autoTaskManage", "txtTocRuleManage", "dictRuleManage",
+        PreferKey.webService, PreferKey.mcpService, "rssManage", "ruleSubManage",
+        PreferKey.showRss, "fileManage"
+    )
 
     @Before fun setUp() {
         prefs.edit().remove(PreferKey.myMoreItems)
@@ -56,7 +61,7 @@ class MyPageCustomizationTest {
             .putLong("appVersionCode", appInfo.versionCode).putString("password", "")
             .putBoolean("sourceRepositoryDefaults:1", true).putBoolean("sourceRepositoryAutoRestored:3", true).commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        awaitMain { it.isResumed && it.findPreference<Preference>("autoTaskManage")?.isVisible == true }
+        awaitMain { it.isResumed && it.findPreference<Preference>("bookSourceManage")?.isVisible == true }
     }
 
     @After fun cleanUp() {
@@ -66,28 +71,66 @@ class MyPageCustomizationTest {
         LocalConfig.edit().clear().apply { savedLocal.forEach { (key, value) -> putValue(key, value) } }.commit()
     }
 
+
+    @Test fun rssBottomEntryHidesByDefaultAndFollowsSetting() {
+        fun rssVisible(): Boolean {
+            var visible = false
+            scenario!!.onActivity { activity ->
+                val navigation = activity.findViewById<BottomNavigationView>(R.id.bottom_navigation_view)
+                visible = navigation.menu.findItem(R.id.menu_rss)?.isVisible == true
+                assertTrue(navigation.menu.findItem(R.id.menu_my_config).isVisible)
+                assertTrue(navigation.menu.findItem(R.id.menu_bookshelf).isVisible)
+            }
+            return visible
+        }
+        assertFalse(rssVisible())
+
+        scenario!!.onActivity {
+            prefs.edit().putBoolean(PreferKey.showRss, true).commit()
+        }
+        val showDeadline = SystemClock.uptimeMillis() + 5000
+        while (!rssVisible() && SystemClock.uptimeMillis() < showDeadline) SystemClock.sleep(30)
+        assertTrue(rssVisible())
+
+        scenario!!.onActivity {
+            prefs.edit().putBoolean(PreferKey.showRss, false).commit()
+        }
+        val hideDeadline = SystemClock.uptimeMillis() + 5000
+        while (rssVisible() && SystemClock.uptimeMillis() < hideDeadline) SystemClock.sleep(30)
+        assertFalse(rssVisible())
+    }
+
     @Test fun actualPickerMovesOnlySelectedItemsAndMoreKeepsExistingActions() {
         val webRunning = WebService.isRun
         val mcpRunning = McpService.isRun
         val scheduled = prefs.getBoolean(PreferKey.autoTaskService, false)
-        openPicker()
-        choose("autoTaskManage")
-        onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
-        awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible }
+        awaitMain { it.findPreference<Preference>("bookSourceManage")!!.isVisible &&
+            !it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
+            it.findPreference<Preference>("myMore")!!.isVisible }
         assertEquals(defaults, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
 
         openPicker()
-        for (key in listOf("autoTaskManage", PreferKey.autoTaskService, PreferKey.webService,
-            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "about")) choose(key)
+        choose("about")
+        onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
+        awaitMain { it.findPreference<Preference>("about")!!.isVisible &&
+            !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
+        assertEquals(defaults, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
+
+        openPicker()
+        for (key in listOf("fileManage", "rssManage", "ruleSubManage", PreferKey.showRss,
+            "replaceManage", "about")) choose(key)
         screenshot("my-customization-picker")
         scenario!!.recreate()
         // The real native dialog must retain its unsaved checked items across recreation.
         onView(withText(android.R.string.ok)).inRoot(isDialog()).perform(click())
-        val selected = setOf("autoTaskManage", PreferKey.autoTaskService, PreferKey.webService,
-            PreferKey.mcpService, "txtTocRuleManage", "replaceManage", "dictRuleManage", "about")
+        val selected = defaults - setOf("fileManage", "rssManage", "ruleSubManage", PreferKey.showRss) +
+            setOf("replaceManage", "about")
         assertEquals(selected, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
-        awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
-            it.findPreference<Preference>("readRecord")!!.isVisible }
+        awaitMain { it.findPreference<Preference>("fileManage")!!.isVisible &&
+            it.findPreference<Preference>("readRecord")!!.isVisible &&
+            !it.findPreference<Preference>("replaceManage")!!.isVisible &&
+            !it.findPreference<Preference>("about")!!.isVisible &&
+            !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
         assertEquals(webRunning, WebService.isRun)
         assertEquals(mcpRunning, McpService.isRun)
         assertEquals(scheduled, prefs.getBoolean(PreferKey.autoTaskService, false))
@@ -115,9 +158,16 @@ class MyPageCustomizationTest {
             }
             moreActivity = null
         } finally { instrumentation.removeMonitor(monitor) }
-        awaitMain { it.findPreference<Preference>("readRecord")!!.isVisible }
+        awaitMain { it.findPreference<Preference>("readRecord")!!.isVisible &&
+            it.findPreference<Preference>("fileManage")!!.isVisible &&
+            !it.findPreference<Preference>("replaceManage")!!.isVisible &&
+            !it.findPreference<Preference>("about")!!.isVisible &&
+            !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
         scenario!!.recreate()
-        awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
+        awaitMain { it.findPreference<Preference>("fileManage")!!.isVisible &&
+            !it.findPreference<Preference>("replaceManage")!!.isVisible &&
+            !it.findPreference<Preference>("about")!!.isVisible &&
+            !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
     }
 
     @Test fun realConfigRestoreAndLegacyBackupRestoreTheVisiblePage() {
@@ -133,10 +183,10 @@ class MyPageCustomizationTest {
             assertEquals(selected, prefs.getStringSet(PreferKey.myMoreItems, emptySet()))
             writePreferenceSnapshot(context, directory.absolutePath, "config") { putBoolean("enableReadRecord", true) }
             runBlocking(Dispatchers.IO) { Restore.restoreLocked(directory.absolutePath) }
-            awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible &&
-                it.findPreference<Preference>("about")!!.isVisible }
+            awaitMain { it.findPreference<Preference>("about")!!.isVisible &&
+                !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
             scenario!!.recreate()
-            awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible }
+            awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
         } finally { directory.deleteRecursively() }
     }
 

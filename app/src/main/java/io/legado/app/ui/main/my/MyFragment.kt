@@ -35,16 +35,31 @@ import io.legado.app.ui.dict.rule.DictRuleActivity
 import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.ui.replace.ReplaceRuleActivity
+import io.legado.app.ui.rss.source.manage.RssSourceActivity
+import io.legado.app.ui.rss.subscription.RuleSubActivity
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.openUrl
+import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+
+internal val DEFAULT_MY_MORE_ITEMS = setOf(
+    "autoTaskManage",
+    "txtTocRuleManage",
+    "dictRuleManage",
+    PreferKey.webService,
+    PreferKey.mcpService,
+    "rssManage",
+    "ruleSubManage",
+    PreferKey.showRss,
+    "fileManage",
+)
 
 class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInterface {
 
@@ -130,10 +145,18 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 dialogTitle = getString(R.string.my_more_items)
                 entries = available.map { it.title }.toTypedArray()
                 entryValues = available.map { it.key }.toTypedArray()
-                setDefaultValue(emptySet<String>())
+                setDefaultValue(DEFAULT_MY_MORE_ITEMS)
                 isVisible = false
             }
             preferenceScreen.addPreference(customization)
+            val sharedPreferences = preferenceManager.sharedPreferences
+            val storedMoreItems = sharedPreferences?.getStringSet(PreferKey.myMoreItems, null)
+            val currentMoreItems = (storedMoreItems ?: DEFAULT_MY_MORE_ITEMS)
+                .intersect(customization.entryValues.map { it.toString() }.toSet())
+            customization.values = currentMoreItems
+            if (sharedPreferences != null && storedMoreItems == null) {
+                sharedPreferences.edit().putStringSet(PreferKey.myMoreItems, currentMoreItems).apply()
+            }
             applyVisibility()
             findPreference<SwitchPreference>("webService")?.onLongClick {
                 if (!WebService.isRun) {
@@ -197,7 +220,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             super.onResume()
             preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
             customization.values = preferenceManager.sharedPreferences?.getStringSet(PreferKey.myMoreItems,
-                emptySet()).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
+                DEFAULT_MY_MORE_ITEMS).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
             applyVisibility()
         }
 
@@ -213,7 +236,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             when (key) {
                 PreferKey.myMoreItems -> {
                     customization.values = sharedPreferences?.getStringSet(key,
-                        emptySet()).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
+                        DEFAULT_MY_MORE_ITEMS).orEmpty().intersect(customization.entryValues.map { it.toString() }.toSet())
                     applyVisibility()
                 }
                 PreferKey.webService -> {
@@ -237,6 +260,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                     Coroutine.async { AutoTaskScheduler.refresh(appContext) }
                 }
 
+                PreferKey.showRss -> postEvent(EventBus.NOTIFY_MAIN, true)
+
                 "recordLog" -> LogUtils.upLevel()
             }
         }
@@ -246,6 +271,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 "myMore" -> startActivity<ConfigActivity> { putExtra("configTag", ConfigTag.MY_MORE) }
                 "bookSourceManage" -> startActivity<BookSourceActivity>()
                 "autoTaskManage" -> startActivity<AutoTaskActivity>()
+                "rssManage" -> startActivity<RssSourceActivity>()
+                "ruleSubManage" -> startActivity<RuleSubActivity>()
                 "replaceManage" -> startActivity<ReplaceRuleActivity>()
                 "dictRuleManage" -> startActivity<DictRuleActivity>()
                 "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()

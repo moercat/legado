@@ -172,6 +172,9 @@ class AutoTaskPersistenceContractTest {
         val scheduler = file("app/src/main/java/io/legado/app/service/AutoTaskScheduler.kt").readText()
         val service = file("app/src/main/java/io/legado/app/service/AutoTaskJobService.kt").readText()
         val preferences = file("app/src/main/res/xml/pref_main.xml").readText()
+        val autoTaskActivity = file(
+            "app/src/main/java/io/legado/app/ui/autoTask/AutoTaskActivity.kt"
+        ).readText()
         val myFragment = file("app/src/main/java/io/legado/app/ui/main/my/MyFragment.kt").readText()
         assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
         assertTrue(manifest.contains("android.permission.BIND_JOB_SERVICE"))
@@ -212,7 +215,10 @@ class AutoTaskPersistenceContractTest {
         assertTrue(cancelJob > stopMarker)
         assertTrue(releaseSlot > cancelJob)
         assertTrue(cancelScope > releaseSlot)
-        assertTrue(preferences.contains("android:key=\"autoTaskService\""))
+        assertTrue(preferences.contains("android:key=\"autoTaskManage\""))
+        assertFalse(preferences.contains("android:key=\"autoTaskService\""))
+        assertTrue(autoTaskActivity.contains("AutoTaskScheduler.refresh(applicationContext)"))
+        assertTrue(autoTaskActivity.contains("PreferKey.autoTaskService"))
         assertTrue(myFragment.contains("val appContext = requireContext().applicationContext"))
         assertTrue(myFragment.contains("Coroutine.async { AutoTaskScheduler.refresh(appContext) }"))
         assertFalse(myFragment.contains("AutoTaskScheduler.cancelAll(appContext)"))

@@ -16,12 +16,15 @@ import io.legado.app.data.entities.AutoTaskRule
 import io.legado.app.databinding.ActivityAutoTaskBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
+import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.constant.PreferKey
 import io.legado.app.help.SourceSharePassphrase
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.sourceSharePassphraseButton
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.model.AutoTask
+import io.legado.app.service.AutoTaskScheduler
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.SelectActionBar
 import io.legado.app.ui.widget.recycler.DragSelectTouchHelper
@@ -30,7 +33,9 @@ import io.legado.app.utils.CronSchedule
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.ACache
+import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.isAbsUrl
+import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
@@ -99,6 +104,13 @@ class AutoTaskActivity : BaseActivity<ActivityAutoTaskBinding>(), AutoTaskAdapte
         binding.selectActionBar.inflateMenu(R.menu.auto_task_sel)
         binding.selectActionBar.setCallBack(this)
         binding.selectActionBar.setOnMenuItemClickListener(this)
+        binding.switchAutoTaskService.isChecked = getPrefBoolean(PreferKey.autoTaskService, false)
+        binding.switchAutoTaskService.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked != getPrefBoolean(PreferKey.autoTaskService, false)) {
+                putPrefBoolean(PreferKey.autoTaskService, isChecked)
+                Coroutine.async { AutoTaskScheduler.refresh(applicationContext) }
+            }
+        }
         upCountView()
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { AutoTask.all() }

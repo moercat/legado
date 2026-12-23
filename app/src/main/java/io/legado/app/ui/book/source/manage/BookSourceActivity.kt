@@ -42,7 +42,6 @@ import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.model.CheckSource
 import io.legado.app.model.Debug
 import io.legado.app.ui.association.ImportBookSourceDialog
-import io.legado.app.ui.association.confirmSyncPremiumSources
 import io.legado.app.ui.book.search.SearchActivity
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.ui.book.source.debug.BookSourceDebugActivity
@@ -87,6 +86,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val BOOK_SOURCE_GROUP_QUERY_PREFIX = "group:"
+private const val PREMIUM_BOOKS_URL = "http://124.220.71.133:8081/var/legado-premium-books.json"
 
 internal fun isMissingBookSourceGroupFilter(
     query: CharSequence?,
@@ -255,7 +255,9 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_sync_premium_source -> confirmSyncPremiumSources()
+            R.id.menu_sync_premium_source -> showDialogFragment(
+                ImportBookSourceDialog(PREMIUM_BOOKS_URL)
+            )
             R.id.menu_add_book_source -> startActivity<BookSourceEditActivity>()
             R.id.menu_add_js_source -> startActivity<JsSourceEditActivity>()
             R.id.menu_import_qr -> qrResult.launch()

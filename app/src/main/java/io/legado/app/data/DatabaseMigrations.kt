@@ -25,7 +25,22 @@ object DatabaseMigrations {
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_100_101, migration_104_105, migration_105_106, migration_106_107,
             migration_107_108, migration_108_109, migration_109_110, migration_112_113,
+            migration_114_115,
         )
+    }
+
+    /** Remove the auto-seeded repository subscriptions from the retired rule-subscription feature. */
+    private val migration_114_115 = object : Migration(114, 115) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""DELETE FROM ruleSubs WHERE url IN (
+                'https://www.yckceo.com/yuedu/shuyuan/index.html',
+                'https://www.yckceo.com/yuedu/shuyuans/index.html',
+                'https://www.yckceo.com/yuedu/rss/index.html',
+                'https://www.yckceo.com/yuedu/rsss/index.html',
+                'http://124.220.71.133:8081/var/legado-premium-books.json',
+                'http://124.220.71.133:8081/var/legado-premium-rss.json'
+            )""".trimIndent())
+        }
     }
 
     private val migration_112_113 = object : Migration(112, 113) {

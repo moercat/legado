@@ -21,7 +21,6 @@ import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.source.BookSourceCleaning
 import io.legado.app.model.ReadBook
 import io.legado.app.model.RuleUpdate
-import io.legado.app.model.BookSourceSubscription
 import io.legado.app.model.jsSource.JsSourceConfig
 import io.legado.app.utils.inputStream
 import io.legado.app.utils.isAbsUrl

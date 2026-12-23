@@ -11,9 +11,6 @@ import io.legado.app.data.entities.RuleSub
 import io.legado.app.databinding.ItemRuleSubBinding
 import io.legado.app.ui.widget.popupActionMenu
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
-import io.legado.app.model.RuleSubscriptionSync
-import io.legado.app.model.SourceRepositoryDefaults
-import androidx.core.view.isVisible
 
 
 class RuleSubAdapter(context: Context, val callBack: Callback) :
@@ -21,7 +18,6 @@ class RuleSubAdapter(context: Context, val callBack: Callback) :
     ItemTouchCallback.Callback {
 
     private val typeArray = context.resources.getStringArray(R.array.rule_type)
-    var syncing = false
 
     override fun convert(
         holder: ItemViewHolder,
@@ -29,19 +25,9 @@ class RuleSubAdapter(context: Context, val callBack: Callback) :
         item: RuleSub,
         payloads: MutableList<Any>
     ) {
-        binding.tvType.text = typeArray.getOrElse(item.type) { "" }
+        binding.tvType.text = typeArray[item.type]
         binding.tvName.text = item.name
         binding.tvUrl.text = item.url
-        val automatic = item.autoUpdate && item.silentUpdate
-        val mode = if (automatic) context.getString(R.string.source_repository_auto_state,
-            item.updateInterval.coerceAtLeast(1)) else context.getString(R.string.source_repository_manual_state)
-        val scope = if (item.url.removeSuffix("/") == SourceRepositoryDefaults.premiumBooksUrl.removeSuffix("/")) {
-            " · 精品源"
-        } else ""
-        binding.tvSyncStatus.text = "$mode$scope · ${RuleSubscriptionSync.lastResult(item.id)
-            ?: context.getString(R.string.source_repository_result_empty)}"
-        binding.btnSyncNow.isVisible = item.type in 0..1
-        binding.btnSyncNow.isEnabled = !syncing
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemRuleSubBinding) {
@@ -53,9 +39,6 @@ class RuleSubAdapter(context: Context, val callBack: Callback) :
         }
         binding.ivMenuMore.setOnClickListener {
             showMenu(binding.ivMenuMore, holder.layoutPosition)
-        }
-        binding.btnSyncNow.setOnClickListener {
-            getItem(holder.layoutPosition)?.let(callBack::syncSubscription)
         }
     }
 
@@ -106,7 +89,6 @@ class RuleSubAdapter(context: Context, val callBack: Callback) :
         fun delSubscription(ruleSub: RuleSub)
         fun updateSourceSub(vararg ruleSub: RuleSub)
         fun upOrder()
-        fun syncSubscription(ruleSub: RuleSub)
     }
 
 }

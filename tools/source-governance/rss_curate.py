@@ -3,7 +3,8 @@
 
 - 输入：out/订阅源原始列表.json（缺失时回退到 out/订阅源列表.json）
 - 只保留人工确认可用的订阅源，并修正名称、分组和必要规则
-- 分组规范：`内容类型,精品/普通`；成人源单独使用 `R18,精品/普通`
+- 只保留国内可稳定直接访问的正规站点；成人/境外 Cloudflare 源在手机网络下经常打不开，已移除。
+- 分组规范：`内容类型,精品/普通`
 - 单页源统一 singleUrl=true 并清理无效规则字段
 """
 import argparse
@@ -28,7 +29,6 @@ SELECTIONS = [
     ("https://m.xxsy.net/", "潇湘书院", "小说", "普通", {"single": True}),
     ("https://m.zhangyue.com", "掌阅小说网", "小说", "普通", {"single": True}),
     ("https://wap.faloo.com", "飞卢小说", "小说", "普通", {"single": True}),
-    ("https://h5.17k.com", "17K小说网", "小说", "普通", {"single": True}),
     ("https://wenxue.m.iqiyi.com", "爱奇艺文学", "小说", "普通", {"single": True}),
     ("https://m.tadu.com/", "塔读文学", "小说", "普通", {"single": True}),
     ("https://m.sfacg.com/", "SF轻小说", "小说", "普通", {"single": True}),
@@ -53,7 +53,6 @@ SELECTIONS = [
     }),
 
     ("https://www.appinn.com", "小众软件", "软件", "精品", {}),
-    ("http://feed.iplaysoft.com", "异次元软件世界", "软件", "精品", {}),
     ("https://www.ghxi.com", "果核剥壳", "软件", "精品", {
         "set": {
             "ruleArticles": "div.article-item", "ruleTitle": "h3.article-item__title@text",
@@ -64,86 +63,6 @@ SELECTIONS = [
         "remove": ["ruleContent", "ruleNextPage", "ruleDescription"],
     }),
 
-    # ---------- R18 小说 ----------
-    ("https://sspwk.me/booksort/6/{{page}}.html", "辣文文学", "小说", "普通", {"r18": True}),
-    ("https://m.po18sf.com", "十八全本", "小说", "普通", {"single": True, "r18": True}),
-    ("https://www.basequan.com/", "芭时圈", "小说", "普通", {"single": True, "r18": True}),
-
-    # ---------- R18 漫画 ----------
-    ("https://www.san449.com/", "快乐图书", "漫画", "普通", {
-        "r18": True,
-        "set": {
-            "ruleArticles": "div.pb > div.box", "ruleTitle": "h2@a@text",
-            "ruleLink": "h2@a@href", "ruleImage": "img@src",
-        },
-        "remove": ["ruleContent", "ruleDescription"],
-    }),
-    ("https://www.mwkk.cc/", "漫蛙", "漫画", "普通", {"single": True, "r18": True}),
-
-    # ---------- R18 图片 ----------
-    ("https://siwake.cc/", "丝袜客", "图片", "精品", {"r18": True}),
-    ("https://tukuku.cc/", "图库库", "图片", "精品", {"r18": True}),
-    ("http://ciyuandao.com/photo", "次元岛图集", "图片", "精品", {"r18": True}),
-    ("https://www.24ao.cc/", "凸凹吧", "图片", "精品", {"r18": True}),
-    ("https://qikzj.com", "QikZ", "图片", "精品", {"r18": True}),
-    ("http://service.picasso.adesk.com/v1/lightwp/category", "壁纸喵", "图片", "精品", {"r18": True, "keepComment": True}),
-    ("http://www.everiaclub.com/", "EveriaClub", "图片", "精品", {"r18": True}),
-    ("https://cn.cosblay.com/##@Mengteen", "Cos波蕾", "图片", "精品", {"r18": True}),
-    ("https://crtys.net/##@Mengteen", "人体艺术", "图片", "精品", {"r18": True}),
-    ("https://m.51miz.com/api/SearchList/?keyword=美女素材", "觅知美图", "图片", "普通", {"r18": True}),
-    ("https://pashalism.com/##@Mengteen", "工口画像", "图片", "精品", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://m.tuiimg.com", "推图尤物", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://www.q10drfc.com/category/mntp", "福利网", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("http://www.sytuk.com/", "艺图语", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://mitaku.net", "Mitaku", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("http://www.sftuku.com/##@Mengteen", "私房图库", "图片", "精品", {"r18": True, "remove": ["ruleContent", "sortUrl"]}),
-    ("http://www.sfxzt.com/", "私房写真", "图片", "精品", {"r18": True, "remove": ["ruleContent", "sortUrl"]}),
-    ("https://www.xiurendao.net", "秀人岛", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("http://8h.xiu01.top##平静", "秀人集", "图片", "普通", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://ssimg.xyz/", "绅士俱乐部", "图片", "精品", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://3zx4.023vcc.com/#@Mengteen", "网友自拍", "图片", "普通", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://dimtown.com/", "次元小镇", "图片", "普通", {
-        "r18": True,
-        "set": {
-            "ruleArticles": "div.grid > article.card", "ruleTitle": "h3@text",
-            "ruleLink": "a.0@href", "ruleImage": "img.0@src",
-        },
-        "remove": ["ruleContent", "ruleNextPage", "ruleDescription", "rulePubDate"],
-    }),
-    ("http://a.123568.xyz/", "全集秀", "图片", "普通", {"single": True, "r18": True}),
-
-    # ---------- R18 视频 ----------
-    ("https://slapibf.com/api.php/provide/vod/?ac=list", "森林资源", "视频", "精品", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://jable02.net/rss/", "Jable", "视频", "精品", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://blind.nxnmihyk.cc", "51短剧", "视频", "精品", {"r18": True}),
-    ("https://youzidj.com", "柚子短剧", "视频", "精品", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://huangguoai.world", "黄果剧场", "视频", "精品", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://dys18.com/", "抖阴", "视频", "普通", {"r18": True, "remove": ["sortUrl"]}),
-    ("https://boboporn.com/", "BoboPorn", "视频", "普通", {
-        "r18": True, "remove": ["ruleContent", "sortUrl"],
-        "set": {"ruleLink": "a.0@href"},
-    }),
-    ("https://418.sol148.com/index.php", "91PORN", "视频", "普通", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://ovojav.org/", "OVO视频", "视频", "普通", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://www.hentaicloud.com", "HentaiCloud", "视频", "普通", {"r18": True, "remove": ["ruleContent"]}),
-    ("https://www.ncnc12.xyz/", "嫩草影院", "视频", "普通", {
-        "r18": True,
-        "set": {
-            "ruleArticles": "div.video-wrapper.index_M > div.col-style",
-            "ruleTitle": ".mytle@text", "ruleLink": "a.videoBox@href",
-            "ruleImage": ".videoBox-cover@data-original",
-        },
-        "remove": ["ruleContent", "ruleDescription", "sortUrl"],
-    }),
-    ("https://wm.0t04.com", "在线影院", "视频", "普通", {
-        "r18": True,
-        "set": {
-            "ruleArticles": "div.entry-cards > div.entry-card",
-            "ruleTitle": "div.entry-title@a@text",
-            "ruleLink": "a.entry-thumb@href", "ruleImage": "img@src",
-        },
-        "remove": ["ruleContent", "ruleNextPage", "ruleDescription", "rulePubDate"],
-    }),
 ]
 
 # 规则适配：单页源清理列表规则和旧排序规则
@@ -261,7 +180,7 @@ def audit_rows(raw, chosen):
                 "name": "",
                 "url": url,
                 "group": "",
-                "reason": "未进入精选：重复/同站/低质/失效/受限",
+                "reason": "未进入精选：重复/同站/低质/失效/境外受限或手机网络打不开",
                 "original_name": src.get("sourceName", ""),
                 "original_url": url,
                 "original_group": src.get("sourceGroup") or "",

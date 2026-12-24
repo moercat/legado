@@ -31,10 +31,10 @@ class RssCategoryTest {
     @Test
     fun `plain sources stay out of r18 filter`() {
         assertTrue(RssCategory.NOVEL.matches("小说,普通"))
-        assertTrue(RssCategory.SOFTWARE.matches("软件,精品"))
         assertFalse(RssCategory.ADULT.matches("小说,普通"))
-        assertFalse(RssCategory.ADULT.matches("软件,精品"))
+        assertFalse(RssCategory.NOVEL.matches("软件,精品"))
         assertTrue(RssCategory.ALL.matches("小说,普通"))
+        assertTrue(RssCategory.ALL.matches("软件,精品"))
     }
 
     @Test

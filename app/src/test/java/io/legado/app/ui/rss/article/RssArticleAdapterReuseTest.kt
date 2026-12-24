@@ -39,6 +39,15 @@ class RssArticleAdapterReuseTest {
     }
 
     @Test
+    fun `cover ratio clamps to documented range and retries zero width`() {
+        val source = readProjectFile("src/main/java/io/legado/app/ui/rss/article/RssArticlesAdapter3.kt")
+        assertTrue(source.contains("private const val MIN_ASPECT_RATIO = 0.625f"))
+        assertTrue(source.contains("private const val MAX_ASPECT_RATIO = 1.25f"))
+        assertTrue(source.contains("if (cardWidth <= 0 && parent.width > 0)"))
+        assertTrue(source.contains("(parent.width - (columnCount + 1) * 40) / columnCount).coerceAtLeast(1)"))
+    }
+
+    @Test
     fun `image changes use a full binding`() {
         val source = readProjectFile(
             "src/main/java/io/legado/app/ui/rss/article/RssArticlesFragment.kt"

@@ -23,7 +23,7 @@ ICONS_PATH = os.path.join(BASE, "icons.json")
 ICONS = json.load(open(ICONS_PATH, encoding="utf-8")) if os.path.exists(ICONS_PATH) else {}
 
 SELECTIONS = [
-    # ---------- 非 R18：小说 / 漫画 / 软件（只保留大站与热门站） ----------
+    # ---------- 非 R18：小说 / 漫画（只保留大站与热门站） ----------
     ("https://m.qidian.com", "起点中文网", "小说", "普通", {"single": True}),
     ("https://m.jjwxc.net/", "晋江文学城", "小说", "普通", {"single": True}),
     ("https://ubook.reader.qq.com/", "QQ阅读", "小说", "普通", {"single": True}),
@@ -361,7 +361,7 @@ SINGLE_CLEAR_KEYS = (
     "searchUrl", "startHtml", "startJs", "startStyle",
 )
 
-# 列表型订阅源统一布局：卡片流（图片/视频/小说/漫画/软件一致）
+# 列表型订阅源统一布局：卡片流（图片/视频/小说/漫画一致）
 LIST_ARTICLE_STYLE = 3
 COVER_KINDS = ("图片", "视频")
 FALLBACK_COVER_RULE = "img@data-original||img@data-src||img@src"
@@ -387,29 +387,27 @@ def load_raw(path):
 def find_source(index, prefix):
     exact = index.get(prefix)
     if exact:
-        return exact[0]
-    candidates = []
+        return exact[0], prefix
     for url, items in index.items():
         if url.startswith(prefix):
-            candidates.extend(items)
-    if not candidates:
-        raise SystemExit(f"missing source for seed: {prefix}")
-    # 多看阅读优先级：带 header 的旧规则适配版本可能被保留在 url 后缀里；
-    # 统一在下面用 clean URL + header 字段适配。
-    return candidates[0]
+            return items[0], url
+    raise SystemExit(f"missing source for seed: {prefix}")
 
 
 def curate(raw, index):
     chosen = []
     used_urls = set()
+    origin_by_final = {}
     for seed, name, kind, quality, opts in SELECTIONS:
-        src = copy.deepcopy(find_source(index, seed))
+        raw_src, origin_url = find_source(index, seed)
+        src = copy.deepcopy(raw_src)
         if opts.get("url"):
             src["sourceUrl"] = opts["url"]
         url = src["sourceUrl"].strip()
         if url in used_urls:
             raise SystemExit(f"duplicate curated url: {url}")
         used_urls.add(url)
+        origin_by_final[url] = origin_url
         src["sourceName"] = clean_name(name)
         parts = [kind, quality]
         if opts.get("r18"):
@@ -487,18 +485,18 @@ def curate(raw, index):
             src["sortUrl"] = "\n".join(kept)
     for i, src in enumerate(chosen):
         src["customOrder"] = i
-    return chosen
+    return chosen, origin_by_final
 
 
-def audit_rows(raw, chosen):
+def audit_rows(raw, chosen, origin_by_final):
     kept = {}
     for src in chosen:
-        kept.setdefault(src["sourceUrl"], src)
-    chosen_urls = set(kept)
+        origin = origin_by_final.get(src["sourceUrl"], src["sourceUrl"])
+        kept.setdefault(origin, src)
     rows = []
     for src in raw:
         url = src.get("sourceUrl", "")
-        if url in chosen_urls:
+        if url in kept:
             cur = kept[url]
             rows.append({
                 "verdict": "保留",
@@ -532,12 +530,15 @@ def main():
     args = parser.parse_args()
     raw_path = args.raw
     if not os.path.isfile(raw_path):
-        raw_path = os.path.join(OUT, "订阅源列表.json")
+        raise SystemExit(
+            f"缺少原始订阅源清单: {raw_path}；请先运行 rss_fetch.py + rss_expand_check.py 生成，"
+            "或显式传 --raw 指定原始清单"
+        )
     raw, index = load_raw(raw_path)
-    chosen = curate(raw, index)
+    chosen, origin_by_final = curate(raw, index)
     with open(args.output, "w", encoding="utf-8") as f:
         json.dump(chosen, f, ensure_ascii=False, indent=2)
-    rows = audit_rows(raw, chosen)
+    rows = audit_rows(raw, chosen, origin_by_final)
     with open(args.audit, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()

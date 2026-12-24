@@ -27,10 +27,10 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
         private val imageAspectRatio = LruCache<String, Float>(399)
         private const val KEY_NAME = "img_ar_"
         private const val SAVE_TIME = 60 * 60 * 24 * 20 //20天
-        // 统一封面比例：无封面或未知比例按 1:1 占位，极端比例收口在 4:5 ~ 16:10，保证各订阅源卡片观感一致
+        // 统一封面比例（高/宽）：无封面或未知比例按 1:1 占位，极端比例收口在 16:10 ~ 4:5
         private const val DEFAULT_ASPECT_RATIO = 1f
-        private const val MIN_ASPECT_RATIO = 0.8f
-        private const val MAX_ASPECT_RATIO = 1.5f
+        private const val MIN_ASPECT_RATIO = 0.625f
+        private const val MAX_ASPECT_RATIO = 1.25f
         private fun displayAspectRatio(url: String): Float {
             if (url.isEmpty()) return DEFAULT_ASPECT_RATIO
             val ratio = getImageAspectRatio(url)
@@ -58,9 +58,8 @@ class RssArticlesAdapter3(context: Context, callBack: CallBack) :
     private val columnCount = if (orientation ==Configuration.ORIENTATION_LANDSCAPE) 3 else 2
     private var cardWidth = 0
     override fun getViewBinding(parent: ViewGroup): ItemRssArticle3Binding {
-        if (cardWidth == 0) {
-            val parentWith = parent.width
-            cardWidth = (parentWith - (columnCount + 1) * 40) / columnCount
+        if (cardWidth <= 0 && parent.width > 0) {
+            cardWidth = ((parent.width - (columnCount + 1) * 40) / columnCount).coerceAtLeast(1)
         }
         return ItemRssArticle3Binding.inflate(inflater, parent, false)
     }

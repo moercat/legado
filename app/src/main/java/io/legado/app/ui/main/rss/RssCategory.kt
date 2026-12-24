@@ -5,7 +5,7 @@ import io.legado.app.data.entities.RssSource
 
 /** 订阅源内容类型；R18 作为独立标记，同时保留内容形态。 */
 enum class RssCategory {
-    ALL, NOVEL, COMIC, IMAGE, VIDEO, SOFTWARE, ADULT;
+    ALL, NOVEL, COMIC, IMAGE, VIDEO, ADULT;
 
     fun matches(sourceGroup: String?): Boolean {
         if (this == ALL) return true
@@ -26,7 +26,6 @@ enum class RssCategory {
                 IMAGE -> group.contains("图片") || group.contains("图集") || group.contains("图库") ||
                     group.contains("写真")
                 VIDEO -> group.contains("视频")
-                SOFTWARE -> group.contains("软件") || group.contains("工具")
                 ALL, ADULT -> false
             }
         }

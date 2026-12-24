@@ -98,10 +98,23 @@ object RssParserByRule {
         }
     }
 
-    private fun findNextPageUrl(body: String, baseUrl: String): String? {
+    internal fun findNextPageUrl(body: String, baseUrl: String): String? {
+        val trimmed = body.trimStart()
+        if (trimmed.isEmpty() || trimmed.startsWith("{") || trimmed.startsWith("[")) return null
+        val head = trimmed.take(128).lowercase(Locale.ROOT)
+        if (head.startsWith("<?xml") || head.startsWith("<rss") ||
+            head.startsWith("<feed") || head.startsWith("<rdf")
+        ) return null
         val doc = runCatching { Jsoup.parse(body, baseUrl) }.getOrNull() ?: return null
+
+        // rel=next 优先级最高
+        for (a in doc.select("a[href][rel]")) {
+            if (a.attr("rel").equals("next", ignoreCase = true)) {
+                resolveNextPageUrl(baseUrl, a.attr("href"))?.let { return it }
+            }
+        }
+
         val selectors = listOf(
-            "a[rel=next]",
             ".pagination a.next", ".pager a.next", ".page-numbers.next",
             "a.next", "a.next-page", ".next-page a",
             "a[aria-label*=下一页]", "a[aria-label*=Next]"
@@ -109,34 +122,77 @@ object RssParserByRule {
         for (selector in selectors) {
             val href = doc.selectFirst(selector)?.attr("href")?.trim().orEmpty()
             if (href.isNotEmpty()) {
-                val next = resolveNextPageUrl(baseUrl, href)
-                if (next != null) return next
+                resolveNextPageUrl(baseUrl, href)?.let { return it }
             }
         }
+
+        // aria-label / title 明确写了下一页
+        for (a in doc.select("a[href]")) {
+            val label = (a.attr("aria-label") + " " + a.attr("title"))
+                .trim().lowercase(Locale.ROOT)
+            if (label.contains("下一页") || label == "next" ||
+                label.contains("next page") || label.startsWith("next ›")
+            ) {
+                resolveNextPageUrl(baseUrl, a.attr("href"))?.let { return it }
+            }
+        }
+
+        // 单独出现的中文“下一页/下页”可信度高，不受容器限制
+        for (a in doc.select("a[href]")) {
+            val text = a.text().trim().lowercase(Locale.ROOT)
+            if (text == "下一页" || text == "下页" || text.startsWith("下一页")) {
+                resolveNextPageUrl(baseUrl, a.attr("href"))?.let { return it }
+            }
+        }
+
+        // 符号/英文 Next 只在分页容器内识别，避免误抓面包屑和普通导航
+        val paginationSelectors = listOf(
+            ".pagination", ".pager", ".paging", ".page-nav", ".page-navigation",
+            ".page-numbers", ".pages", ".pagination-wrapper",
+            "nav[aria-label*=pagination]", "nav[aria-label*=page]",
+            "nav[class*=pagination]", "nav[class*=pager]",
+            "[role=navigation][aria-label*=pagination]"
+        )
         val nextTexts = setOf(
-            "下一页", "下页", "next", "next page", "›", "»", ">",
+            "next", "next page", "›", "»", ">",
             "下一页>", "下一页»", "下页>", "下页›", "next ›", "next >"
         )
-        for (a in doc.select("a[href]")) {
-            val text = a.text().trim().lowercase()
-            if (text.isNotEmpty() && (text in nextTexts || text.startsWith("下一页"))) {
-                val next = resolveNextPageUrl(baseUrl, a.attr("href").trim())
-                if (next != null) return next
+        for (container in doc.select(paginationSelectors.joinToString(","))) {
+            for (a in container.select("a[href]")) {
+                val text = a.text().trim().lowercase(Locale.ROOT)
+                val label = a.attr("aria-label").trim().lowercase(Locale.ROOT)
+                if (text in nextTexts || label.contains("下一页") || label.contains("next")) {
+                    resolveNextPageUrl(baseUrl, a.attr("href"))?.let { return it }
+                }
             }
         }
         return null
     }
 
-    private fun resolveNextPageUrl(baseUrl: String, href: String): String? {
-        if (href.isEmpty() || href.startsWith("#") || href.startsWith("javascript:", ignoreCase = true)
-            || href.startsWith("mailto:", ignoreCase = true)
+    internal fun resolveNextPageUrl(baseUrl: String, href: String): String? {
+        val target = href.trim()
+        if (target.isEmpty() || target.startsWith("#") ||
+            target.startsWith("javascript:", ignoreCase = true) ||
+            target.startsWith("mailto:", ignoreCase = true)
         ) {
             return null
         }
-        val next = NetworkUtils.getAbsoluteURL(baseUrl, href)
-        if (next.isBlank() || next == baseUrl) return null
+        val resolved = if (target.startsWith("?")) {
+            baseUrl.substringBefore("#").substringBefore("?") + target
+        } else {
+            NetworkUtils.getAbsoluteURL(baseUrl, target)
+        }
+        val next = resolved.substringBefore("#").trim()
+        if (next.isEmpty()) return null
+        if (!next.startsWith("http://", ignoreCase = true) &&
+            !next.startsWith("https://", ignoreCase = true)
+        ) return null
+        if (normalizePageUrl(next) == normalizePageUrl(baseUrl)) return null
         return next
     }
+
+    private fun normalizePageUrl(url: String): String =
+        url.trim().substringBefore("#").trimEnd('/')
 
     private fun getItem(
         sourceUrl: String,

@@ -14,7 +14,6 @@
     <string name="rss_type_comic">漫画</string>
     <string name="rss_type_image">图片</string>
     <string name="rss_type_video">视频</string>
-    <string name="rss_type_software">软件</string>
     <string name="rss_type_r18">R18</string>
     <string name="source_check_quick">快速筛选</string>
     <string name="source_check_full">完整校验</string>

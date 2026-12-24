@@ -187,7 +187,6 @@ SELECTIONS = [
     ("https://www.24ao.cc/", "凸凹吧", "图片", "精品", {"r18": True}),
     ("https://qikzj.com", "QikZ", "图片", "精品", {"r18": True}),
     ("http://service.picasso.adesk.com/v1/lightwp/category", "壁纸喵", "图片", "精品", {"r18": True, "keepComment": True}),
-    ("http://www.everiaclub.com/", "EveriaClub", "图片", "精品", {"r18": True}),
     ("https://cn.cosblay.com/##@Mengteen", "Cos波蕾", "图片", "精品", {"r18": True}),
     ("https://crtys.net/##@Mengteen", "人体艺术", "图片", "精品", {
         "r18": True, "remove": ["sortUrl"],
@@ -469,6 +468,23 @@ def curate(raw, index):
             src.pop("variableComment", None)
             used_urls.add(src["sourceUrl"])
             chosen.append(src)
+    # 站点修订：壁纸喵接口改走 HTTPS（HTTP 403），并清理已失效的分类标签
+    drop_cats = {
+        "秀人岛": {"随机"},
+        "秀人集": {"随机", "花漾"},
+        "夜果短剧": {"情节·重生"},
+    }
+    for src in chosen:
+        name = src.get("sourceName")
+        if name == "壁纸喵":
+            src["sourceUrl"] = src["sourceUrl"].replace("http://", "https://")
+            if src.get("sortUrl"):
+                src["sortUrl"] = src["sortUrl"].replace("http://", "https://")
+        dropped = drop_cats.get(name)
+        if dropped and src.get("sortUrl"):
+            lines = src["sortUrl"].splitlines()
+            kept = [l for l in lines if not any(l.strip().startswith(k + "::") for k in dropped)]
+            src["sortUrl"] = "\n".join(kept)
     for i, src in enumerate(chosen):
         src["customOrder"] = i
     return chosen

@@ -13,6 +13,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookHighlight
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
+import io.legado.app.data.entities.replaceBookAfterSourceChange
 import io.legado.app.data.entities.HighlightRule
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.ReadRecord
@@ -26,6 +27,7 @@ import io.legado.app.help.HighlightRuleMatcher
 import io.legado.app.help.HighlightStyle
 import io.legado.app.help.HighlightTextBuilder
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.SavedBookHelp
 import io.legado.app.help.book.ContentSaveToken
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isImage
@@ -2028,14 +2030,7 @@ object ReadBook : CoroutineScope by MainScope() {
         WebBook.getChapterList(this, bookSource, book).onSuccess(IO) { cList ->
             ensureActive()
             if (cList.size > chapterSize) {
-                if (oldBook.bookUrl == book.bookUrl) {
-                    book.update()
-                } else {
-                    appDb.bookDao.replace(oldBook, book)
-                    BookHelp.updateCacheFolder(oldBook, book)
-                }
-                appDb.bookChapterDao.delByBook(oldBook.bookUrl)
-                appDb.bookChapterDao.insert(*cList.toTypedArray())
+                replaceBookAfterSourceChange(oldBook, book, cList, clearActiveReader = false)
                 ensureActive()
                 onChapterListUpdated(book, false)
                 nextTextChapter ?: loadContent(durChapterIndex + 1)
@@ -2088,6 +2083,7 @@ object ReadBook : CoroutineScope by MainScope() {
                     SourceCallBack.SAVE_READ, source, book, chapter, time.toString()
                 )
                 book.update()
+                SavedBookHelp.saveDetails(book)
             }.onFailure {
                 AppLog.put("保存段落朗读进度信息出错\n$it", it)
             }
@@ -2128,6 +2124,7 @@ object ReadBook : CoroutineScope by MainScope() {
                     }
                 }
                 book.update()
+                SavedBookHelp.saveDetails(book)
             }.onFailure {
                 AppLog.put("保存书籍阅读进度信息出错\n$it", it)
             }

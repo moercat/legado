@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.data.entities.SearchKeyword
@@ -16,6 +17,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.model.webBook.SearchModel
 import io.legado.app.utils.ConflateLiveData
 import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.getPrefString
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,6 +40,7 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
     var searchFinishLiveData = MutableLiveData<Boolean>()
     var isSearchLiveData = MutableLiveData<Boolean>()
     val searchProgressLiveData = MutableLiveData<Pair<Int, Int>>()
+    val deferredSourcesLiveData = MutableLiveData(0)
     var searchKey: String = ""
     var hasMore = true
     private var searchID = 0L
@@ -47,6 +50,8 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
         override fun getSearchScope(): SearchScope {
             return searchScope
         }
+
+        override fun usePrioritizedSources() = true
 
         override fun onSearchStart() {
             isSearchLiveData.postValue(true)
@@ -67,11 +72,19 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
         }
 
         override fun onSearchCancel(exception: Throwable?) {
+            deferredSourcesLiveData.postValue(0)
             isSearchLiveData.postValue(false)
             exception?.let {
                 context.toastOnUi(it.localizedMessage)
             }
         }
+
+        override fun onSearchDeferredSources(count: Int) {
+            deferredSourcesLiveData.postValue(count)
+        }
+
+        override fun visibleSearchResultCount(books: List<SearchBook>): Int =
+            countUsefulSearchResults(books, searchKey, context.getPrefString(PreferKey.searchResultFilter).orEmpty())
 
     })
 
@@ -150,6 +163,7 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
      * 停止搜索
      */
     fun stop() {
+        deferredSourcesLiveData.value = 0
         searchCommands.invalidate(searchModel::cancelSearch)
     }
 

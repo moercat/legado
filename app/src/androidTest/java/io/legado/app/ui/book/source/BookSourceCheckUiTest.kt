@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import androidx.appcompat.widget.SearchView
 import androidx.test.core.app.ActivityScenario
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.tabs.TabLayout
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.UiController
@@ -40,6 +41,7 @@ import io.legado.app.model.CheckSource
 import io.legado.app.model.Debug
 import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.ui.book.source.manage.BookSourceAdapter
+import io.legado.app.ui.book.source.manage.BookSourceCategory
 import io.legado.app.ui.widget.recycler.scroller.FastScrollRecyclerView
 import io.legado.app.ui.widget.TitleBar
 import io.legado.app.utils.defaultSharedPreferences
@@ -166,6 +168,30 @@ class BookSourceCheckUiTest {
             screenshot("source-bookshelf-zero-filtered-recreated")
         } finally {
             appDb.bookDao.delete(*books.toTypedArray())
+        }
+    }
+
+    @Test fun mediaFilterSeparatesNovelImageAndVideoAndSurvivesRecreation() {
+        appDb.bookSourceDao.insert(*sources.mapIndexed { index, source -> source.copy(
+            bookSourceGroup = group, bookSourceType = listOf(0, 2, 4)[index]) }.toTypedArray())
+        scenario!!.onActivity { it.findViewById<SearchView>(R.id.search_view).setQuery("group:$group", false) }
+        awaitItems(sources.map { it.bookSourceUrl })
+        selectMediaCategory(BookSourceCategory.IMAGE)
+        awaitItems(listOf(sources[1].bookSourceUrl))
+        scenario!!.recreate()
+        awaitItems(listOf(sources[1].bookSourceUrl))
+        selectMediaCategory(BookSourceCategory.VIDEO)
+        awaitItems(listOf(sources[2].bookSourceUrl))
+        selectMediaCategory(BookSourceCategory.NOVEL)
+        awaitItems(listOf(sources[0].bookSourceUrl))
+    }
+
+    private fun selectMediaCategory(category: BookSourceCategory) {
+        scenario!!.onActivity { activity ->
+            val tabs = activity.findViewById<TabLayout>(R.id.source_media_filter)
+            val index = (0 until tabs.tabCount).firstOrNull { tabs.getTabAt(it)?.tag == category }
+            assertTrue(index != null)
+            tabs.getTabAt(index!!)!!.select()
         }
     }
 
@@ -314,7 +340,7 @@ class BookSourceCheckUiTest {
         }
     }
 
-    @Test fun realServicePersistsFailureAndSuccessWithoutChangingGroups() = runBlocking {
+    @Test fun realServicePersistsFailureAndNoChecksNeedsReviewWithoutChangingGroups() = runBlocking {
         CheckSource.checkDomain = false
         CheckSource.checkDiscovery = false
         CheckSource.checkInfo = false
@@ -333,10 +359,10 @@ class BookSourceCheckUiTest {
         session = Debug.tryStartCheckSession()!!
         CheckSource.start(context, listOf(dao.getBookSourcePart(url)!!), session)
         waitUntil { !Debug.isChecking(session) }
-        assertEquals("PASSED", dao.getCheckState(url)!!.status)
+        assertEquals("UNCHECKABLE", dao.getCheckState(url)!!.status)
     }
 
-    @Test fun nonHttpDomainIsUncheckableAfterOtherChecksPass() = runBlocking {
+    @Test fun nonHttpIdentifierDoesNotVetoSuccessfulScriptSearch() = runBlocking {
         val source = BookSource(
             bookSourceUrl = "local://check-$id",
             bookSourceName = "Local check fixture",
@@ -356,7 +382,7 @@ class BookSourceCheckUiTest {
             val session = Debug.tryStartCheckSession()!!
             CheckSource.start(context, listOf(dao.getBookSourcePart(source.bookSourceUrl)!!), session)
             waitUntil { !Debug.isChecking(session) }
-            assertEquals("UNCHECKABLE", dao.getCheckState(source.bookSourceUrl)!!.status)
+            assertEquals("PASSED", dao.getCheckState(source.bookSourceUrl)!!.status)
             assertEquals(source.bookSourceGroup, dao.getBookSource(source.bookSourceUrl)!!.bookSourceGroup)
             assertEquals(source.bookSourceComment, dao.getBookSource(source.bookSourceUrl)!!.bookSourceComment)
             source.mainJs = "function search(key, page) { return []; }"
@@ -364,7 +390,7 @@ class BookSourceCheckUiTest {
             val failedSession = Debug.tryStartCheckSession()!!
             CheckSource.start(context, listOf(dao.getBookSourcePart(source.bookSourceUrl)!!), failedSession)
             waitUntil { !Debug.isChecking(failedSession) }
-            assertEquals("FAILED", dao.getCheckState(source.bookSourceUrl)!!.status)
+            assertEquals("UNCHECKABLE", dao.getCheckState(source.bookSourceUrl)!!.status)
         } finally {
             dao.delete(source)
         }

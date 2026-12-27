@@ -38,10 +38,13 @@ import io.legado.app.ui.dict.rule.DictRuleActivity
 import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.ui.replace.ReplaceRuleActivity
+import io.legado.app.ui.rss.source.manage.RssSourceActivity
+import io.legado.app.ui.rss.subscription.RuleSubActivity
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.openUrl
+import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
@@ -49,6 +52,17 @@ import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
+internal val DEFAULT_MY_MORE_ITEMS = setOf(
+    "autoTaskManage",
+    "txtTocRuleManage",
+    "dictRuleManage",
+    PreferKey.webService,
+    PreferKey.mcpService,
+    "rssManage",
+    "ruleSubManage",
+    PreferKey.showRss,
+    "fileManage",
+)
 private const val RESULT_EXIT_MAIN = Activity.RESULT_FIRST_USER
 private val retiredUpdateItems = setOf("check_update", "check_beta_update")
 
@@ -101,8 +115,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         fun showCustomization() = onDisplayPreferenceDialog(customization)
 
         private fun refreshCustomization(preferences: SharedPreferences?) {
-            val stored = preferences?.getStringSet(PreferKey.myMoreItems, emptySet()).orEmpty()
-            val selected = stored - retiredUpdateItems
+            val stored = preferences?.getStringSet(PreferKey.myMoreItems, DEFAULT_MY_MORE_ITEMS) ?: DEFAULT_MY_MORE_ITEMS
+            val selected = (stored - retiredUpdateItems).intersect(customization.entryValues.map { it.toString() }.toSet())
             if (selected != stored || selected != customization.values) {
                 customization.values = selected
             }
@@ -110,7 +124,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         }
 
         private fun applyVisibility(group: PreferenceGroup = preferenceScreen) {
-            val moreItems = customization.values
+            val moreItems = customization.values.intersect(customization.entryValues.map { it.toString() }.toSet())
             repeat(group.preferenceCount) { index ->
                 val preference = group.getPreference(index)
                 if (preference is PreferenceGroup) {
@@ -147,7 +161,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 dialogTitle = getString(R.string.my_more_items)
                 entries = available.map { it.title }.toTypedArray()
                 entryValues = available.map { it.key }.toTypedArray()
-                setDefaultValue(emptySet<String>())
+                setDefaultValue(DEFAULT_MY_MORE_ITEMS)
                 isVisible = false
             }
             preferenceScreen.addPreference(customization)
@@ -240,12 +254,10 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 PreferKey.myMoreItems -> refreshCustomization(sharedPreferences)
                 PreferKey.autoTaskService -> {
                     val appContext = requireContext().applicationContext
-                    if (appContext.getPrefBoolean(PreferKey.autoTaskService)) {
-                        Coroutine.async { AutoTaskScheduler.refresh(appContext) }
-                    } else {
-                        AutoTaskScheduler.cancelAll(appContext)
-                    }
+                    Coroutine.async { AutoTaskScheduler.refresh(appContext) }
                 }
+
+                PreferKey.showRss -> postEvent(EventBus.NOTIFY_MAIN, true)
 
                 "recordLog" -> LogUtils.upLevel()
             }
@@ -258,6 +270,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 )
                 "bookSourceManage" -> startActivity<BookSourceActivity>()
                 "autoTaskManage" -> startActivity<AutoTaskActivity>()
+                "rssManage" -> startActivity<RssSourceActivity>()
+                "ruleSubManage" -> startActivity<RuleSubActivity>()
                 "replaceManage" -> startActivity<ReplaceRuleActivity>()
                 "dictRuleManage" -> startActivity<DictRuleActivity>()
                 "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()

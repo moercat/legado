@@ -53,22 +53,28 @@ object BookType {
      */
     const val notShelf = 0b100_0000_0000
 
-    /**
-     * 2048 书单导入中，等待书源搜索加载
-     */
-    const val importing = 0b1000_0000_0000
+    /** 旧二开版本已使用该位，升级时必须保留本地藏书身份。 */
+    const val locallySaved = 0b1000_0000_0000
+
+    /** 用户移除本地藏书后的自动保存开关，沿用旧二开状态位。 */
+    const val saveDisabled = 0b10_0000_0000_0000
 
     /**
-     * 4096 书单导入失败，等待手动换源或重试
+     * 16384 书单导入中，等待书源搜索加载
      */
-    const val importFailed = 0b1_0000_0000_0000
+    const val importing = 0b100_0000_0000_0000
+
+    /**
+     * 32768 书单导入失败，等待手动换源或重试
+     */
+    const val importFailed = 0b1000_0000_0000_0000
 
     @Target(AnnotationTarget.VALUE_PARAMETER)
     @Retention(AnnotationRetention.SOURCE)
     @IntDef(
         flag = true,
         value = [video, text, updateError, audio, image, webFile, local, archive, notShelf, importing,
-            importFailed]
+            importFailed, locallySaved, saveDisabled]
     )
     annotation class Type
 

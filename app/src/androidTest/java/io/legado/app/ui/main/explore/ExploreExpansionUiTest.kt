@@ -76,7 +76,7 @@ class ExploreExpansionUiTest {
         scenario!!.onActivity { activity ->
             activity.supportFragmentManager.fragments.filterIsInstance<ExploreFragment>().single()
                 .requireView().findViewById<SearchView>(R.id.search_view).apply {
-                    setQuery("group:$group", false)
+                    setQuery(group, false)
                     clearFocus()
                 }
         }

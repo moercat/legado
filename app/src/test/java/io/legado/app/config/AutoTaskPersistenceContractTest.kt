@@ -172,6 +172,9 @@ class AutoTaskPersistenceContractTest {
         val scheduler = file("app/src/main/java/io/legado/app/service/AutoTaskScheduler.kt").readText()
         val service = file("app/src/main/java/io/legado/app/service/AutoTaskJobService.kt").readText()
         val preferences = file("app/src/main/res/xml/pref_main.xml").readText()
+        val autoTaskActivity = file(
+            "app/src/main/java/io/legado/app/ui/autoTask/AutoTaskActivity.kt"
+        ).readText()
         val myFragment = file("app/src/main/java/io/legado/app/ui/main/my/MyFragment.kt").readText()
         assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
         assertTrue(manifest.contains("android.permission.BIND_JOB_SERVICE"))
@@ -218,10 +221,13 @@ class AutoTaskPersistenceContractTest {
         assertTrue(cancelJob >= 0)
         assertTrue(releaseSlot > cancelJob)
         assertTrue(cancelScope > releaseSlot)
-        assertTrue(preferences.contains("android:key=\"autoTaskService\""))
+        assertTrue(preferences.contains("android:key=\"autoTaskManage\""))
+        assertFalse(preferences.contains("android:key=\"autoTaskService\""))
+        assertTrue(autoTaskActivity.contains("AutoTaskScheduler.refresh(applicationContext)"))
+        assertTrue(autoTaskActivity.contains("PreferKey.autoTaskService"))
         assertTrue(myFragment.contains("val appContext = requireContext().applicationContext"))
         assertTrue(myFragment.contains("Coroutine.async { AutoTaskScheduler.refresh(appContext) }"))
-        assertTrue(myFragment.contains("AutoTaskScheduler.cancelAll(appContext)"))
+        assertFalse(myFragment.contains("AutoTaskScheduler.cancelAll(appContext)"))
     }
 
     @Test
@@ -242,7 +248,13 @@ class AutoTaskPersistenceContractTest {
         assertFalse(protocol.contains("runBlocking"))
         assertTrue(protocol.contains("WebBook.getBookInfoAwait"))
         assertTrue(protocol.contains("WebBook.getChapterListAwait"))
-        assertTrue(protocol.contains("appDb.runInTransaction"))
+        assertTrue(protocol.contains("replaceBookAfterSourceChange("))
+        assertTrue(protocol.contains("validateCurrent = { committedChapters ->"))
+        val publication = file("app/src/main/java/io/legado/app/data/entities/BookSourceChange.kt").readText()
+        val transaction = publication.substringAfter("appDb.runInTransaction {")
+        assertTrue(transaction.indexOf("validateCurrent(committedChapters)") >= 0)
+        assertTrue(transaction.indexOf("validateCurrent(committedChapters)") <
+            transaction.indexOf("appDb.bookDao.replace(oldBook, newBook)"))
         assertTrue(runner.contains("runScriptWithContext {"))
         assertTrue(runner.contains("error.autoTaskCancellation()?.let { throw it }"))
         assertTrue(runner.contains("is RhinoInterruptError -> cause as? CancellationException"))

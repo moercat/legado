@@ -4,16 +4,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <item
-        android:id="@+id/menu_group"
-        android:title="@string/group"
-        android:icon="@drawable/ic_groups"
-        app:showAsAction="always">
-
-        <menu />
-
-    </item>
-
-    <item
         android:id="@+id/menu_source_manage"
         android:icon="@drawable/ic_settings"
         android:title="@string/book_source_manage"

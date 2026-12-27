@@ -26,6 +26,8 @@ import io.legado.app.help.http.FailOnTransientHttpError
 import io.legado.app.help.http.SubRequestConcurrencyLimit
 import io.legado.app.help.http.TransientHttpStatusException
 import io.legado.app.help.source.SuppressSourceNavigation
+import io.legado.app.help.source.NonInteractiveSourceCheck
+import io.legado.app.help.source.SourceUsageProbe
 import io.legado.app.model.similarity.BookSourceUrlNormalizer
 import io.legado.app.model.similarity.ChapterCandidate
 import io.legado.app.model.similarity.ChapterTitleMatcher
@@ -524,6 +526,7 @@ class SourceSimilarityFilterService : BaseService() {
                     val deadline = startAt + benchmark.timeoutSeconds * 1000L
                     val pipelineResult = withContext(
                         SuppressSourceNavigation +
+                            NonInteractiveSourceCheck + SourceUsageProbe +
                             FailOnTransientHttpError +
                             SubRequestConcurrencyLimit(1)
                     ) {

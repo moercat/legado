@@ -12,39 +12,10 @@
         app:iconSpaceReserved="false" />
 
     <io.legado.app.lib.prefs.Preference
-        android:icon="@drawable/ic_auto_page"
-        android:key="autoTaskManage"
-        android:summary="@string/auto_task_manage_desc"
-        android:title="@string/auto_task_manage"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.SwitchPreference
-        android:defaultValue="false"
-        android:icon="@drawable/ic_auto_page"
-        android:key="autoTaskService"
-        android:summary="@string/auto_task_service_desc"
-        android:title="@string/auto_task_service"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.Preference
-        android:icon="@drawable/ic_cfg_source"
-        android:key="txtTocRuleManage"
-        android:summary="@string/config_txt_toc_rule"
-        android:title="@string/txt_toc_rule"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.Preference
         android:icon="@drawable/ic_cfg_replace"
         android:key="replaceManage"
         android:summary="@string/replace_purify_desc"
         android:title="@string/replace_purify"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.Preference
-        android:icon="@drawable/ic_translate"
-        android:key="dictRuleManage"
-        android:summary="@string/config_dict_rule"
-        android:title="@string/dict_rule"
         app:iconSpaceReserved="false" />
 
     <io.legado.app.lib.prefs.NameListPreference
@@ -55,24 +26,6 @@
         android:key="themeMode"
         android:summary="@string/theme_mode_desc"
         android:title="@string/theme_mode"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.SwitchPreference
-        android:defaultValue="false"
-        android:icon="@drawable/ic_cfg_web"
-        android:key="webService"
-        android:summary="@string/web_service_desc"
-        android:title="@string/web_service"
-        app:allowDividerBelow="false"
-        app:iconSpaceReserved="false" />
-
-    <io.legado.app.lib.prefs.SwitchPreference
-        android:defaultValue="false"
-        android:icon="@drawable/ic_cfg_web"
-        android:key="mcpService"
-        android:summary="@string/mcp_service_desc"
-        android:title="@string/mcp_service"
-        app:allowDividerBelow="false"
         app:iconSpaceReserved="false" />
 
     <io.legado.app.lib.prefs.PreferenceCategory
@@ -106,6 +59,78 @@
     </io.legado.app.lib.prefs.PreferenceCategory>
 
     <io.legado.app.lib.prefs.PreferenceCategory
+        android:key="advancedCategory"
+        android:title="@string/tools_and_connections"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false"
+        app:iconSpaceReserved="false">
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_auto_page"
+            android:key="autoTaskManage"
+            android:summary="@string/auto_task_manage_desc"
+            android:title="@string/auto_task_manage"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_source"
+            android:key="txtTocRuleManage"
+            android:summary="@string/config_txt_toc_rule"
+            android:title="@string/txt_toc_rule"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_translate"
+            android:key="dictRuleManage"
+            android:summary="@string/config_dict_rule"
+            android:title="@string/dict_rule"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:icon="@drawable/ic_cfg_web"
+            android:key="webService"
+            android:summary="@string/web_service_desc"
+            android:title="@string/web_service"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:icon="@drawable/ic_cfg_web"
+            android:key="mcpService"
+            android:summary="@string/mcp_service_desc"
+            android:title="@string/mcp_service"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_bottom_rss_feed"
+            android:key="rssManage"
+            android:title="@string/rss_source"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_source"
+            android:key="ruleSubManage"
+            android:title="@string/rule_subscription"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:icon="@drawable/ic_bottom_rss_feed"
+            android:key="showRss"
+            android:title="@string/show_rss"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:icon="@drawable/ic_folder_outline"
+            android:key="fileManage"
+            android:summary="@string/file_manage_summary"
+            android:title="@string/file_manage"
+            app:iconSpaceReserved="false" />
+
+    </io.legado.app.lib.prefs.PreferenceCategory>
+
+    <io.legado.app.lib.prefs.PreferenceCategory
         android:key="aboutCategory"
         android:title="@string/other"
         app:allowDividerAbove="false"
@@ -125,13 +150,6 @@
             android:key="readRecord"
             android:summary="@string/read_record_summary"
             android:title="@string/read_record"
-            app:iconSpaceReserved="false" />
-
-        <io.legado.app.lib.prefs.Preference
-            android:icon="@drawable/ic_folder_outline"
-            android:key="fileManage"
-            android:summary="@string/file_manage_summary"
-            android:title="@string/file_manage"
             app:iconSpaceReserved="false" />
 
         <io.legado.app.lib.prefs.Preference

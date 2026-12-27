@@ -1,16 +1,24 @@
 package io.legado.app.help.update
 
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 
 object AppUpdate {
 
-    val gitHubUpdate: AppUpdateInterface by lazy {
-        AppUpdateGitHub
+    val isTestChannel: Boolean get() = BuildConfig.DEBUG
+    val isVerifiedDistribution: Boolean get() = true
+
+    /** The test build can fetch the separately installable formal build. */
+    fun checkFormal(scope: CoroutineScope): Coroutine<UpdateInfo> =
+        AppUpdateManifest.checkFormal(scope)
+
+    val defaultUpdate: AppUpdateInterface by lazy {
+        AppUpdateManifest
     }
 
     fun checkBeta(scope: CoroutineScope): Coroutine<UpdateInfo> =
-        AppUpdateGitHub.checkBeta(scope)
+        AppUpdateManifest.checkTest(scope)
 
     data class UpdateInfo(
         val tagName: String,
@@ -22,7 +30,8 @@ object AppUpdate {
         val alternateMirrorDownloadUrl: String? = null,
         val size: Long = 0L,
         val createdAt: Long = 0L,
-        val isBeta: Boolean = false
+        val isBeta: Boolean = false,
+        val sha256: String? = null
     )
 
     interface AppUpdateInterface {

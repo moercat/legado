@@ -30,6 +30,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -72,17 +73,23 @@ class MyPageCustomizationTest {
     private val savedLocal = LocalConfig.all
     private var scenario: ActivityScenario<MainActivity>? = null
     private var moreActivity: ConfigActivity? = null
+    private val defaults = setOf(
+        "autoTaskManage", "txtTocRuleManage", "dictRuleManage",
+        PreferKey.webService, PreferKey.mcpService, "rssManage", "ruleSubManage",
+        PreferKey.showRss, "fileManage"
+    )
     private val retiredUpdateItems = setOf("check_update", "check_beta_update")
     private val updateTitles = listOf(R.string.check_update, R.string.check_beta_update)
 
     @Before fun setUp() {
-        prefs.edit().remove(PreferKey.myMoreItems)
-            .putBoolean(PreferKey.autoRefresh, false).putBoolean(PreferKey.autoCheckNewBackup, false)
+        prefs.edit().putStringSet(PreferKey.myMoreItems, emptySet())
+            .putBoolean(PreferKey.showRss, false).putBoolean(PreferKey.autoRefresh, false).putBoolean(PreferKey.autoCheckNewBackup, false)
             .putBoolean("autoUpdateVariant", false).putString(PreferKey.defaultHomePage, "my").commit()
         LocalConfig.edit().putBoolean("privacyPolicyOk", true)
-            .putLong("appVersionCode", appInfo.versionCode).putString("password", "").commit()
+            .putLong("appVersionCode", appInfo.versionCode).putString("password", "")
+            .putBoolean("sourceRepositoryDefaults:1", true).putBoolean("sourceRepositoryAutoRestored:3", true).commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        awaitMain { it.isResumed && it.findPreference<Preference>("autoTaskManage")?.isVisible == true }
+        awaitMain { it.isResumed && it.findPreference<Preference>("bookSourceManage")?.isVisible == true }
     }
 
     @After fun cleanUp() {
@@ -90,6 +97,44 @@ class MyPageCustomizationTest {
         scenario?.close()
         prefs.edit().clear().apply { savedPrefs.forEach { (key, value) -> putValue(key, value) } }.commit()
         LocalConfig.edit().clear().apply { savedLocal.forEach { (key, value) -> putValue(key, value) } }.commit()
+    }
+
+    @Test fun forkDefaultsMoveLowFrequencyItemsToMore() {
+        scenario!!.onActivity { prefs.edit().remove(PreferKey.myMoreItems).commit() }
+        scenario!!.recreate()
+        awaitMain { fragment ->
+            fragment.isResumed && defaults.all { key ->
+                fragment.findPreference<Preference>(key)?.isVisible == false
+            }
+        }
+    }
+
+    @Test fun rssBottomEntryHidesByDefaultAndFollowsSetting() {
+        fun rssVisible(): Boolean {
+            var visible = false
+            scenario!!.onActivity { activity ->
+                val navigation = activity.findViewById<BottomNavigationView>(R.id.bottom_navigation_view)
+                visible = navigation.menu.findItem(R.id.menu_rss)?.isVisible == true
+                assertTrue(navigation.menu.findItem(R.id.menu_my_config).isVisible)
+                assertTrue(navigation.menu.findItem(R.id.menu_bookshelf).isVisible)
+            }
+            return visible
+        }
+        assertFalse(rssVisible())
+
+        scenario!!.onActivity {
+            prefs.edit().putBoolean(PreferKey.showRss, true).commit()
+        }
+        val showDeadline = SystemClock.uptimeMillis() + 5000
+        while (!rssVisible() && SystemClock.uptimeMillis() < showDeadline) SystemClock.sleep(30)
+        assertTrue(rssVisible())
+
+        scenario!!.onActivity {
+            prefs.edit().putBoolean(PreferKey.showRss, false).commit()
+        }
+        val hideDeadline = SystemClock.uptimeMillis() + 5000
+        while (rssVisible() && SystemClock.uptimeMillis() < hideDeadline) SystemClock.sleep(30)
+        assertFalse(rssVisible())
     }
 
     @Test fun settingsPanesFollowWindowSizeAndKeepTheActiveSection() {
@@ -554,7 +599,7 @@ class MyPageCustomizationTest {
                 !it.findPreference<Preference>("myMore")!!.isVisible &&
                 it.findPreference<Preference>("about")!!.isVisible }
             scenario!!.recreate()
-            awaitMain { it.findPreference<Preference>("autoTaskManage")!!.isVisible }
+            awaitMain { !it.findPreference<Preference>("autoTaskManage")!!.isVisible }
         } finally { directory.deleteRecursively() }
     }
 

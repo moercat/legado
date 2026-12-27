@@ -59,7 +59,15 @@ object BookInfo {
             if (it.isNotBlank()) {
                 currentCoroutineContext().ensureActive()
                 Debug.log(bookSource.bookSourceUrl, "≡执行详情页初始化规则")
-                analyzeRule.setContent(analyzeRule.getElement(it))
+                try {
+                    analyzeRule.getElement(it)?.let { element ->
+                        analyzeRule.setContent(element)
+                    }
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    Debug.log(bookSource.bookSourceUrl, "└${e.localizedMessage}")
+                    DebugLog.e("详情页初始化规则出错", e)
+                }
             }
         }
         val mCanReName = canReName && !infoRule.canReName.isNullOrBlank()

@@ -7,6 +7,27 @@ import java.util.concurrent.TimeUnit
 
 class SearchProgressReporterTest {
 
+    @Test fun expansionAddsOnlyNewSourcesAndCountsFromCurrentProgress() {
+        val updates = mutableListOf<Pair<Int, Int>>()
+        val progress = SearchProgressReporter(2) { done, total -> updates += done to total }
+        progress.start()
+        repeat(2) { progress.completeOne() }
+        progress.addSources(3)
+        repeat(3) { progress.completeOne() }
+        progress.finish {}
+        progress.addSources(2)
+        assertEquals(listOf(0 to 2, 1 to 2, 2 to 2, 2 to 5, 3 to 5, 4 to 5, 5 to 5), updates)
+    }
+
+    @Test fun cancelledProgressCannotAnnounceAdditionalSources() {
+        val updates = mutableListOf<Pair<Int, Int>>()
+        val progress = SearchProgressReporter(2) { done, total -> updates += done to total }
+        progress.start()
+        progress.cancel()
+        progress.addSources(4)
+        assertEquals(listOf(0 to 2), updates)
+    }
+
     @Test
     fun reportsConcurrentCompletionsInOrder() {
         val total = 100

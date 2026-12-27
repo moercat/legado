@@ -144,6 +144,9 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
         viewModel.importFinished.observe(viewLifecycleOwner) { finished ->
             if (finished) dismissAllowingStateLoss()
         }
+        viewModel.importSummary.observe(viewLifecycleOwner) { summary ->
+            summary?.let { toastOnUi(it) }
+        }
         viewModel.errorLiveData.observe(viewLifecycleOwner) {
             binding.rotateLoading.gone()
             binding.ivEmpty.visible()
@@ -255,6 +258,7 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
     private fun initMenu() {
         binding.toolBar.setOnMenuItemClickListener(this)
         binding.toolBar.inflateMenu(R.menu.import_source)
+        binding.toolBar.menu.findItem(R.id.menu_probe_import_sources).isVisible = true
         binding.toolBar.menu.apply {
             findItem(R.id.menu_keep_original_name)
                 ?.isChecked = AppConfig.importKeepName
@@ -284,6 +288,7 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
     @SuppressLint("InflateParams", "NotifyDataSetChanged")
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_probe_import_sources -> viewModel.probeSelectedImports()
             R.id.menu_new_group -> alertCustomGroup()
             R.id.menu_replace_rule -> onOpenReplaceRules()
             R.id.menu_effective_replaces -> showSourceReplacements(false)
@@ -395,6 +400,7 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
         binding.toolBar.menu.apply {
             findItem(R.id.menu_select_new_source)?.isEnabled = importEnabled
             findItem(R.id.menu_select_update_source)?.isEnabled = importEnabled
+            findItem(R.id.menu_probe_import_sources)?.isEnabled = importEnabled
             findItem(R.id.menu_replace_source)?.apply {
                 isChecked = viewModel.automaticSourceReplacement
                 isEnabled = importEnabled
@@ -533,9 +539,10 @@ class ImportBookSourceDialog() : BaseDialogFragment(R.layout.dialog_recycler_vie
                 cbSourceName.text = source.bookSourceName
                 val comment = replacementError?.let {
                     getString(R.string.source_replacement_error, it)
-                } ?: source.bookSourceComment?.takeIf {
+                } ?: listOfNotNull(viewModel.importReviewHint(position), source.bookSourceComment?.takeIf {
                     AppConfig.importShowComment && it.isNotBlank()
-                }
+                }).takeIf { it.isNotEmpty() }?.joinToString("\n")
+                tvSourceState.contentDescription = viewModel.importReviewHint(position)
                 if (comment != null) {
                     showComment.text = comment
                     showComment.maxLines = 3

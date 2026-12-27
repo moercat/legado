@@ -10,6 +10,7 @@ import io.legado.app.constant.NotificationId
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.replaceBookAfterSourceChange
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.sync
@@ -254,27 +255,27 @@ object AutoTaskProtocol {
             WebBook.getChapterListAwait(bookSource, book).getOrThrow()
         }
         coroutineContext.ensureActive()
-        appDb.runInTransaction {
-            val current = appDb.bookDao.getBook(bookUrl)
-            // A concurrent lookup may have filled the same previously blank TOC URL.
-            check(
-                current != null && current.origin == origin &&
-                    book.bookUrl == bookUrl && book.origin == origin &&
-                    (current.tocUrl == initialTocUrl ||
-                        (initialTocUrl.isBlank() && current.tocUrl == book.tocUrl))
-            ) {
-                "refreshToc book source changed"
-            }
-            coroutineContext.ensureActive()
-            // Merge the latest reader state before replacing the old chapter list.
-            book.sync(current, chapters)
-            coroutineContext.ensureActive()
-            appDb.bookChapterDao.delByBook(book.bookUrl)
-            appDb.bookChapterDao.insert(*chapters.toTypedArray())
-            book.update()
-        }
+        val committedChapters = replaceBookAfterSourceChange(
+            book, book, chapters, clearActiveReader = false,
+            validateCurrent = { committedChapters ->
+                val current = appDb.bookDao.getBook(bookUrl)
+                // A concurrent lookup may have filled the same previously blank TOC URL.
+                check(
+                    current != null && current.origin == origin &&
+                        book.bookUrl == bookUrl && book.origin == origin &&
+                        (current.tocUrl == initialTocUrl ||
+                            (initialTocUrl.isBlank() && current.tocUrl == book.tocUrl))
+                ) {
+                    "refreshToc book source changed"
+                }
+                coroutineContext.ensureActive()
+                // Merge the latest reader state before replacing the old chapter list.
+                book.sync(current, committedChapters)
+                coroutineContext.ensureActive()
+            },
+        )
         coroutineContext.ensureActive()
-        return chapters
+        return committedChapters
     }
 
     private fun handleNotify(

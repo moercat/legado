@@ -5,21 +5,24 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.SubMenu
 import android.view.View
+import androidx.core.view.isGone
 import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
+import io.legado.app.BuildConfig
 import io.legado.app.base.VMBaseFragment
 import io.legado.app.constant.AppLog
 import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
 import io.legado.app.databinding.FragmentRssBinding
-import io.legado.app.databinding.ItemRssBinding
+import com.google.android.material.tabs.TabLayout
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.association.ImportRssSourceDialog
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.ui.rss.article.ReadRecordDialog
 import io.legado.app.ui.rss.article.RssSortActivity
@@ -35,6 +38,7 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.transaction
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
@@ -70,13 +74,55 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private var rssFlowJob: Job? = null
     private val groups = linkedSetOf<String>()
     private var groupsMenu: SubMenu? = null
+    private var selectedCategory = RssCategory.ALL
+    private var renderingTabs = false
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        savedInstanceState?.let {
+            selectedCategory = RssCategory.entries.firstOrNull { category ->
+                category.name == it.getString("rssType")
+            } ?: RssCategory.ALL
+        }
         setSupportToolbar(binding.titleBar.toolbar)
         initSearchView()
         initRecyclerView()
+        renderFilterTabs()
         initGroupData()
         upRssFlowJob()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("rssType", selectedCategory.name)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun renderFilterTabs() {
+        if (renderingTabs || !isAdded) return
+        renderingTabs = true
+        try {
+            binding.sourceTypeTabs.clearOnTabSelectedListeners()
+            binding.sourceTypeTabs.removeAllTabs()
+            rssCategoryTabs.forEach { (category, label) ->
+                binding.sourceTypeTabs.addTab(
+                    binding.sourceTypeTabs.newTab().setText(label).setTag(category),
+                    category == selectedCategory
+                )
+            }
+            binding.sourceTypeTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    val category = tab.tag as RssCategory
+                    if (selectedCategory != category) {
+                        selectedCategory = category
+                        upRssFlowJob(searchView.query?.toString())
+                    }
+                }
+
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab) = Unit
+            })
+        } finally {
+            renderingTabs = false
+        }
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
@@ -89,7 +135,12 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {
             R.id.menu_read_record -> showDialogFragment<ReadRecordDialog>()
+            R.id.menu_import_premium_rss -> {
+                if (BuildConfig.PREMIUM_RSS_URL.isBlank()) toastOnUi(R.string.premium_source_not_configured)
+                else showDialogFragment(ImportRssSourceDialog(BuildConfig.PREMIUM_RSS_URL))
+            }
             R.id.menu_rss_config -> startActivity<RssSourceActivity>()
+            R.id.menu_rule_sub -> startActivity<RuleSubActivity>()
             R.id.menu_rss_star -> startActivity<RssFavoritesActivity>()
             else -> if (item.groupId == R.id.menu_group_text) {
                 searchView.setQuery("group:${item.title}", true)
@@ -128,15 +179,6 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private fun initRecyclerView() {
         binding.recyclerView.setEdgeEffectColor(primaryColor)
         binding.recyclerView.adapter = adapter
-        adapter.addHeaderView {
-            ItemRssBinding.inflate(layoutInflater, it, false).apply {
-                tvName.setText(R.string.rule_subscription)
-                ivIcon.setImageResource(R.drawable.image_legado)
-                root.setOnClickListener {
-                    startActivity<RuleSubActivity>()
-                }
-            }
-        }
     }
 
     private fun initGroupData() {
@@ -174,7 +216,9 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             ).catch {
                 AppLog.put("订阅界面更新数据出错", it)
             }.flowOn(IO).collect {
-                adapter.setItems(it)
+                val filtered = filterRssSources(it, selectedCategory)
+                binding.tvEmptyMsg.isGone = filtered.isNotEmpty()
+                adapter.setItems(filtered)
             }
         }
     }

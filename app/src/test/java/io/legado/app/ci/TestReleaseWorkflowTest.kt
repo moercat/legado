@@ -28,14 +28,14 @@ class TestReleaseWorkflowTest {
     }
 
     @Test
-    fun `test release runs for every master push`() {
+    fun `upstream beta automation stays separate from fork release channels`() {
         assertTrue(workflowText.contains("push:"))
         assertTrue(workflowText.contains("- master"))
         assertTrue(workflowText.contains("workflow_dispatch:"))
         assertTrue(workflowText.contains("commit_sha:"))
         assertTrue(workflowText.contains("ref: ${'$'}{{ inputs.commit_sha || github.sha }}"))
         assertTrue(workflowText.contains("ref: ${'$'}{{ needs.prepare.outputs.commit }}"))
-        assertTrue(workflowText.contains("if: ${'$'}{{ !github.event.deleted }}"))
+        assertTrue(workflowText.contains("if: ${'$'}{{ github.repository == 'LegadoTeam/legado' && !github.event.deleted }}"))
         assertTrue(workflowText.contains("group: test-release"))
         assertTrue(workflowText.contains("cancel-in-progress: false"))
         assertTrue(workflowText.contains("queue: max"))

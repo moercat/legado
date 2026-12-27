@@ -423,7 +423,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) = appCtx.putPrefBoolean(PreferKey.showExploreCategories, value)
 
     val showRSS: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.showRss, true)
+        get() = appCtx.getPrefBoolean(PreferKey.showRss, false)
 
     val autoRefreshBook: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.autoRefresh)
@@ -845,6 +845,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.changeSourceLoadToc)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.changeSourceLoadToc, value)
+        }
+
+    var preferSourceTocOnSourceChange: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.preferSourceTocOnSourceChange)
+        set(value) {
+            appCtx.putPrefBoolean(PreferKey.preferSourceTocOnSourceChange, value)
         }
 
     var changeSourceLoadWordCount: Boolean

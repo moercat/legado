@@ -25,7 +25,7 @@ object DatabaseMigrations {
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_100_101, migration_104_105, migration_105_106, migration_106_107,
             migration_107_108, migration_108_109, migration_109_110, migration_112_113,
-            migration_113_114,
+            migration_113_114, migration_114_115, migration_115_116,
         )
     }
 
@@ -65,6 +65,47 @@ object DatabaseMigrations {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_source_similarity_filter_records_status` ON `source_similarity_filter_records` (`status`)"
             )
+        }
+    }
+
+    /** Merge upstream similarity records and the fork's persistent source usage without data loss. */
+    private val migration_115_116 = object : Migration(115, 116) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val hadForkUsage = db.query(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_source_usage'"
+            ).use { it.moveToFirst() }
+            if (!hadForkUsage) {
+                // Upstream 114 used 2048/4096 for import placeholders. The fork already
+                // used 2048 for saved books; only remap a database without the fork table.
+                db.execSQL("""UPDATE books SET type = (type & -6145)
+                    | CASE WHEN type & 2048 != 0 THEN ${BookType.importing} ELSE 0 END
+                    | CASE WHEN type & 4096 != 0 THEN ${BookType.importFailed} ELSE 0 END
+                    WHERE type & 6144 != 0""".trimIndent())
+            }
+            migration_113_114.migrate(db)
+            db.execSQL("""CREATE TABLE IF NOT EXISTS `book_source_usage` (`bookSourceUrl` TEXT NOT NULL, `sourceRevision` TEXT NOT NULL, `searchScore` REAL NOT NULL, `contentScore` REAL NOT NULL, `lastSearchAt` INTEGER NOT NULL, `lastContentAt` INTEGER NOT NULL, `lastFailureAt` INTEGER NOT NULL, `lastSearchKey` TEXT NOT NULL, `lastContentKey` TEXT NOT NULL, PRIMARY KEY(`bookSourceUrl`), FOREIGN KEY(`bookSourceUrl`) REFERENCES `book_sources`(`bookSourceUrl`) ON UPDATE NO ACTION ON DELETE CASCADE )""")
+        }
+    }
+
+    /** Remove the auto-seeded repository subscriptions from the retired rule-subscription feature. */
+    private val migration_114_115 = object : Migration(114, 115) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""DELETE FROM ruleSubs WHERE
+                rtrim(trim(url), '/') IN (
+                    'https://www.yckceo.com/yuedu/shuyuan/index.html',
+                    'https://www.yckceo.com/yuedu/shuyuans/index.html',
+                    'https://www.yckceo.com/yuedu/rss/index.html',
+                    'https://www.yckceo.com/yuedu/rsss/index.html'
+                )
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/shuyuan/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/shuyuans/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/rss/index.html%'
+                OR trim(url) LIKE 'https://www.yckceo.com/yuedu/rsss/index.html%'
+                OR (type IN (0, 1) AND name IN ('精品源 · 书源', '精品源 · 订阅源') AND (
+                    trim(url) LIKE 'http%://%/var/legado-premium-books.json%'
+                    OR trim(url) LIKE 'http%://%/var/legado-premium-rss.json%'
+                ))
+            """.trimIndent())
         }
     }
 

@@ -69,6 +69,12 @@
         android:title="@string/load_toc"
         android:checkable="true"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_prefer_source_toc"
+        android:title="@string/change_source_prefer_source_toc"
+        android:checkable="true"
+        app:showAsAction="never" />
     <item
         android:id="@+id/menu_group"
         android:title="@string/group">

@@ -68,7 +68,7 @@ class HomeFastScrollerContractTest {
         assertFastScrollerToggle(
             explore.sourceSection(
                 "private fun upFastScrollerBar() {",
-                "private fun initGroupData() {",
+                "private fun upExploreData(",
             ),
             "AppConfig.showDiscoveryFastScroller",
             "binding.rvFind",
@@ -81,7 +81,7 @@ class HomeFastScrollerContractTest {
         assertDetachBeforeSuper(
             explore.sourceSection(
                 "override fun onDestroyView() {",
-                "private fun upGroupsMenu(",
+                "private fun renderFilterTabs(",
             ),
         )
 

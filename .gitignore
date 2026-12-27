@@ -18,3 +18,9 @@ package-lock.json
 .kotlin/
 .cxx
 .vscode
+__pycache__/
+*.pyc
+
+# Local deployment addresses and publishing credentials
+/distribution.properties
+/distribution.env

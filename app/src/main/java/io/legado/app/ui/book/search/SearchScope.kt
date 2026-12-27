@@ -63,7 +63,7 @@ data class SearchScope(private var scope: String) {
                 return scope.substringBefore("::")
             }
             if (scope.isEmpty()) {
-                return appCtx.getString(R.string.all_source)
+                return appCtx.getString(R.string.search_novel_sources)
             }
             return scope
         }
@@ -108,7 +108,7 @@ data class SearchScope(private var scope: String) {
     fun getBookSourceParts(): List<BookSourcePart> {
         val list = hashSetOf<BookSourcePart>()
         if (scope.isEmpty()) {
-            list.addAll(appDb.bookSourceDao.allEnabledPart)
+            list.addAll(defaultSearchSources(appDb.bookSourceDao.allEnabledPart))
         } else {
             if (scope.contains("::")) {
                 scope.substringAfter("::").let {
@@ -130,7 +130,7 @@ data class SearchScope(private var scope: String) {
             }
             if (list.isEmpty()) {
                 scope = ""
-                appDb.bookSourceDao.allEnabledPart.let {
+                defaultSearchSources(appDb.bookSourceDao.allEnabledPart).let {
                     if (it.isNotEmpty()) {
                         stateLiveData.postValue(scope)
                         list.addAll(it)

@@ -1,0 +1,7 @@
+# Default builds use GitHub Releases; no private server is required.
+# Optional overrides: -P values > environment variables > this ignored local file.
+# Keep update URLs empty to discover the formal/test GitHub channels.
+testUpdateUrl=
+formalUpdateUrl=
+premiumBooksUrl=https://github.com/moercat/legado/releases/latest/download/legado-premium-books.json
+premiumRssUrl=https://github.com/moercat/legado/releases/latest/download/legado-premium-rss.json

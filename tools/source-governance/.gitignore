@@ -1,0 +1,13 @@
+# 体积大的中间产物，按需重生成（见 README「磁盘占用」）
+candidates.jsonl
+check_results.jsonl
+items.jsonl
+items_prev.jsonl
+new_books.json
+sources/
+state/
+*.log
+
+# 生成的书源清单、订阅清单和统计结果不入库，仅保留使用说明
+out/*
+!out/使用说明.md

@@ -51,7 +51,7 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
     mutex.withLock {
         exploreKindsMap[exploreKindsKey]?.let { return it }
         val kinds = arrayListOf<ExploreKind>()
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO + SuppressSourceNavigation + NonInteractiveSourceCheck) {
             kotlin.runCatching {
                 val ruleStr = when {
                     exploreUrl.startsWith("@js:", true) -> {

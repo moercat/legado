@@ -8,12 +8,19 @@ import io.legado.app.utils.startService
 object Download {
 
 
-    fun start(context: Context, url: String, fileName: String, isAppUpdate: Boolean = false) {
+    fun start(
+        context: Context,
+        url: String,
+        fileName: String,
+        isAppUpdate: Boolean = false,
+        sha256: String? = null,
+    ) {
         context.startService<DownloadService> {
             action = IntentAction.start
             putExtra("url", url)
             putExtra("fileName", fileName)
             putExtra("isAppUpdate", isAppUpdate)
+            putExtra("sha256", sha256)
         }
     }
 

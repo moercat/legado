@@ -213,7 +213,8 @@ object SourceHelp {
 
     fun insertBookSourceReturningInserted(bookSources: Collection<BookSource>): List<BookSource> {
         if (bookSources.isEmpty()) return emptyList()
-        val bookSourcesGroup = bookSources.groupBy {
+        val cleaned = BookSourceCleaning.clean(bookSources.toList())
+        val bookSourcesGroup = cleaned.sources.groupBy {
             is18Plus(it.bookSourceUrl)
         }
         bookSourcesGroup[true]?.forEach {

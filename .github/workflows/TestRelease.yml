@@ -22,7 +22,7 @@ permissions:
 jobs:
 
   prepare:
-    if: ${{ !github.event.deleted }}
+    if: ${{ github.repository == 'LegadoTeam/legado' && !github.event.deleted }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.set-ver.outputs.version }}

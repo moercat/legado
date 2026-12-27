@@ -16,6 +16,16 @@
         app:displayHomeAsUp="true"
         app:title="@string/auto_task_manage" />
 
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/switch_auto_task_service"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:text="@string/auto_task_service" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

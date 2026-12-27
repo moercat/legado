@@ -38,7 +38,7 @@ class BookSourceAdapter(
     ItemTouchCallback.Callback {
 
     private val selected = linkedSetOf<BookSourcePart>()
-    private val finalMessageRegex = Regex("成功|失败|无法校验")
+    private val finalMessageRegex = Regex("成功|失败|无法校验|需复查")
     private val handler = buildMainHandler()
     var showSourceHost = false
     var showCheckStatus = false

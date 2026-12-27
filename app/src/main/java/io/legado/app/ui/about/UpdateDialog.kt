@@ -38,6 +38,7 @@ class UpdateDialog() : BaseDialogFragment(R.layout.dialog_update) {
             putLong("size", updateInfo.size)
             putLong("createdAt", updateInfo.createdAt)
             putBoolean("isBeta", updateInfo.isBeta)
+            putString("sha256", updateInfo.sha256)
         }
     }
 
@@ -142,7 +143,8 @@ class UpdateDialog() : BaseDialogFragment(R.layout.dialog_update) {
     private fun startDownload(url: String?) {
         val name = arguments?.getString("name")
         if (url.isNullOrBlank() || name.isNullOrBlank()) return
-        Download.start(requireContext(), url, name, isAppUpdate = true)
+        Download.start(requireContext(), url, name, isAppUpdate = true,
+            sha256 = arguments?.getString("sha256"))
         toastOnUi(R.string.download_start)
         dismiss()
     }

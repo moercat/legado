@@ -16,6 +16,17 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/menu_import_premium_rss"
+        android:icon="@drawable/ic_import"
+        android:title="@string/premium_source_import"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_rule_sub"
+        android:title="@string/rule_subscription"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_group"
         android:title="@string/group"
         android:icon="@drawable/ic_groups"

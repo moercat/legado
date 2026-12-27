@@ -127,6 +127,21 @@ class JsSourceMarshallerTest {
     }
 
     @Test
+    fun `detail type changes preserve temporary shelf membership and other app flags`() {
+        val flags = BookType.notShelf or BookType.updateError
+        val book = Book(bookUrl = "https://source.example/book", type = BookType.text or flags)
+
+        JsSourceMarshaller.mergeBookInfo(
+            book,
+            """{"type":${BookType.audio}}""",
+            textSource,
+            canReName = true,
+        )
+
+        assertEquals(BookType.audio or flags, book.type)
+    }
+
+    @Test
     fun `merges and resolves download urls`() {
         val book = Book(bookUrl = "https://source.example/book/1")
 

@@ -7,7 +7,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
-import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
@@ -39,6 +38,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import io.legado.app.help.source.SuppressSourceNavigation
+import io.legado.app.help.source.SourceAffinity
+import io.legado.app.help.source.SourceAffinityPolicy
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -67,7 +68,6 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.min
 
 internal class PendingEvent<out T>(private val value: T) {
     private val handled = AtomicBoolean(false)
@@ -136,9 +136,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
         compareByDescending<SearchBook> { getBookScore(it) }
             .thenByDescending { SourceConfig.getSourceScore(it.origin) }
     }
-    private val defaultComparator by lazy {
-        comparatorBase.thenBy { it.originOrder }
-    }
+    private val affinityScores = ConcurrentHashMap<String, Double>()
     private val wordCountComparator by lazy {
         comparatorBase.thenByDescending { it.chapterWordCount > 1000 }
             .thenByDescending { getChapterNum(it.chapterWordCountText) }
@@ -148,6 +146,8 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
 
     private fun currentResults(): List<SearchBook> {
         val books = synchronized(searchBooks) { searchBooks.toList() }
+        val scores = affinityScores.toMap()
+        val defaultComparator = comparatorBase.thenByDescending { scores[it.origin] ?: 0.0 }.thenBy { it.originOrder }
         val filterMode = if (AppConfig.changeSourceLoadWordCount) {
             AppConfig.changeSourceWordCountFilterMode
         } else {
@@ -183,6 +183,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
         searchCallback = object : SourceCallback {
 
             override fun searchSuccess(searchBook: SearchBook) {
+                affinityScores[searchBook.origin] = SourceAffinity.score(searchBook.origin)
                 searchBook.releaseHtmlData()
                 appDb.searchBookDao.insert(searchBook)
                 val visible = screenKey.isEmpty() || searchBook.name.contains(screenKey)
@@ -200,6 +201,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
         }
 
         getDbSearchBooks().let { cachedBooks ->
+            refreshAffinityScores()
             searchBooks.clear()
             searchBooks.addAll(cachedBooks)
             trySend(arrayOf(searchBooks))
@@ -246,10 +248,11 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
 
     private fun initSearchPool() {
         searchPool = Executors
-            .newFixedThreadPool(min(threadCount, AppConst.MAX_THREAD)).asCoroutineDispatcher()
+            .newFixedThreadPool(threadCount.coerceAtLeast(1)).asCoroutineDispatcher()
     }
 
     fun refresh(): Boolean {
+        refreshAffinityScores()
         getDbSearchBooks().let {
             searchBooks.clear()
             searchBooks.addAll(it)
@@ -273,6 +276,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
                     return@withLock
                 }
                 referenceWordCount = getCachedReferenceWordCount()
+                refreshAffinityScores()
                 relativeFilterWarningShown = false
                 if (searchBooks.isNotEmpty()) {
                     appDb.searchBookDao.delete(*searchBooks.toTypedArray())
@@ -296,6 +300,9 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
                         bookSourceParts.addAll(sources)
                     }
                 }
+                val rankedSources = SourceAffinity.order(bookSourceParts)
+                bookSourceParts.clear()
+                bookSourceParts.addAll(rankedSources)
                 operationState.startTaskIfCurrent(operation) {
                     initSearchPool()
                     search(operation)
@@ -305,6 +312,7 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
     }
 
     fun startSearch(origin: String) {
+        refreshAffinityScores()
         val operation = operationState.reserveOperation()
         execute {
             operationPreparation.withLock {
@@ -626,6 +634,12 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
                 )
             }
         }
+    }
+
+    private fun refreshAffinityScores() {
+        val now = System.currentTimeMillis()
+        affinityScores.clear()
+        affinityScores.putAll(SourceAffinity.snapshot().mapValues { SourceAffinityPolicy.score(it.value, now) })
     }
 
     /**

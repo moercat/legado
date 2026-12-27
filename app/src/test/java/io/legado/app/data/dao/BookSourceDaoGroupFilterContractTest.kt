@@ -26,9 +26,13 @@ class BookSourceDaoGroupFilterContractTest {
         queryBefore("fun flowGroupExplore(sourceGroup: String)")
     }
 
+    private val flowExploreGroupsQuery by lazy {
+        queryBefore("fun flowGroupExplore(sourceGroup: String, searchKey: String)")
+    }
+
     @Test
     fun `group filters use normalized membership contract`() {
-        val queries = listOf(flowGroupSearchQuery, groupSearchQuery, flowGroupExploreQuery)
+        val queries = listOf(flowGroupSearchQuery, groupSearchQuery, flowGroupExploreQuery, flowExploreGroupsQuery)
 
         queries.forEach { query ->
             assertTrue(query.contains("+ NON_EMPTY_SOURCE_GROUP_CONDITION +"))
@@ -39,6 +43,8 @@ class BookSourceDaoGroupFilterContractTest {
         }
         assertTrue(flowGroupExploreQuery.contains("t2.enabledExplore = 1"))
         assertTrue(flowGroupExploreQuery.contains("t2.hasExploreUrl = 1"))
+        assertTrue(flowExploreGroupsQuery.contains("t2.enabledExplore = 1"))
+        assertTrue(flowExploreGroupsQuery.contains("t2.hasExploreUrl = 1"))
     }
 
     private fun queryBefore(functionMarker: String): String {

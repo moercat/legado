@@ -44,6 +44,61 @@ class BookSourceCheckStateTest {
         context.deleteDatabase(name)
     }
 
+    @Test fun upgradeFrom113KeepsRulesAndAddsPersistentUsageWithCascadeDeletion() {
+        helper.createDatabase(name, 113).use { legacy ->
+            legacy.execSQL("""INSERT INTO book_sources(bookSourceUrl, bookSourceName, bookSourceType,
+                lastUpdateTime, respondTime, weight) VALUES('https://affinity-old', 'Old affinity source', 0, 0, 0, 0)""")
+            legacy.execSQL("""INSERT INTO book_source_check_states(bookSourceUrl, revision, sourceRevision, status, checkedAt, detail)
+                VALUES('https://affinity-old', 'check-1', 'rules-1', 'PASSED', 10, '')""")
+        }
+        val db = open()
+        assertEquals("Old affinity source", db.bookSourceDao.getBookSource("https://affinity-old")!!.bookSourceName)
+        assertTrue(db.bookSourceUsageDao.current().isEmpty())
+        db.bookSourceUsageDao.save(io.legado.app.data.entities.BookSourceUsage(
+            "https://affinity-old", "rules-1", searchScore = 8.0, contentScore = 24.0,
+            lastSearchAt = 20, lastContentAt = 30))
+        db.close()
+        val reopened = open()
+        assertEquals(24.0, reopened.bookSourceUsageDao.current().single().contentScore, 0.001)
+        reopened.bookSourceDao.delete("https://affinity-old")
+        assertNull(reopened.bookSourceUsageDao.get("https://affinity-old"))
+    }
+
+    @Test fun upgradeFromFork115PreservesLocalSavedBooksAndAddsSimilarityTable() {
+        helper.createDatabase(name, 115).use { legacy ->
+            legacy.execSQL("""INSERT INTO books(bookUrl, name, type, durChapterIndex, durChapterPos)
+                VALUES('saved-book', 'Saved book', 2056, 12, 34)""")
+            legacy.execSQL("""INSERT INTO books(bookUrl, name, type)
+                VALUES('save-disabled', 'Disabled book', 8200)""")
+        }
+        val db = open()
+        val book = checkNotNull(db.bookDao.getBook("saved-book"))
+        assertEquals(2056, book.type)
+        assertEquals(12, book.durChapterIndex)
+        assertEquals(34, book.durChapterPos)
+        assertEquals(8200, db.bookDao.getBook("save-disabled")!!.type)
+        db.openHelper.writableDatabase.query("SELECT count(*) FROM source_similarity_filter_records")
+            .use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
+    }
+
+    @Test fun upgradeFromUpstream114RemapsImportFlagsWithoutCreatingSavedBooks() {
+        helper.createDatabase(name, 113).use { legacy ->
+            DatabaseMigrations.migrations.single { it.startVersion == 113 && it.endVersion == 114 }
+                .migrate(legacy)
+            legacy.execSQL("""INSERT INTO books(bookUrl, name, type)
+                VALUES('importing-book', 'Importing book', 2056)""")
+            legacy.execSQL("""INSERT INTO books(bookUrl, name, type)
+                VALUES('failed-book', 'Failed book', 4104)""")
+            legacy.version = 114
+        }
+        val db = open()
+        assertEquals(io.legado.app.constant.BookType.text or io.legado.app.constant.BookType.importing,
+            db.bookDao.getBook("importing-book")!!.type)
+        assertEquals(io.legado.app.constant.BookType.text or io.legado.app.constant.BookType.importFailed,
+            db.bookDao.getBook("failed-book")!!.type)
+        assertTrue(db.bookSourceUsageDao.current().isEmpty())
+    }
+
     @Test fun sourceReplacementAtEitherAddressInvalidatesOnlyTheStaleEdit() {
         val db = open()
         val a = BookSource(bookSourceUrl = "https://old.invalid", bookSourceName = "Original")

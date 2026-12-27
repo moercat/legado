@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="premium_source_import">精品源导入</string>
+    <string name="premium_source_not_configured">此构建未配置精品源地址，请使用网络导入或本地导入</string>
+</resources>

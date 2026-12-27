@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 114,
-    "identityHash": "932bc8ebc46318abeee336f520254195",
+    "identityHash": "ba19d79d8a97ab1caf4eeb69532a1019",
     "entities": [
       {
         "tableName": "books",
@@ -2544,18 +2544,12 @@
         }
       },
       {
-        "tableName": "source_similarity_filter_records",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bookSourceUrl` TEXT NOT NULL, `benchmarkHash` TEXT NOT NULL, `sourceRevision` TEXT NOT NULL, `sourceUpdateTime` INTEGER NOT NULL, `status` TEXT NOT NULL, `similarity` REAL NOT NULL, `jaccard` REAL NOT NULL, `containment` REAL NOT NULL, `lengthRatio` REAL NOT NULL, `candidateCleanLength` INTEGER NOT NULL, `respondTime` INTEGER NOT NULL, `matchedBookName` TEXT NOT NULL, `matchedAuthor` TEXT NOT NULL, `matchedChapterTitle` TEXT NOT NULL, `contentPreview` TEXT NOT NULL, `contentFingerprint` INTEGER, `detail` TEXT NOT NULL, `checkedAt` INTEGER NOT NULL, `hasMultipleCandidates` INTEGER NOT NULL, `evaluatedMinLengthRatio` REAL NOT NULL, `evaluatedMaxLengthRatio` REAL NOT NULL, `evaluatedMinSimilarity` REAL NOT NULL, PRIMARY KEY(`bookSourceUrl`), FOREIGN KEY(`bookSourceUrl`) REFERENCES `book_sources`(`bookSourceUrl`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "book_source_usage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bookSourceUrl` TEXT NOT NULL, `sourceRevision` TEXT NOT NULL, `searchScore` REAL NOT NULL, `contentScore` REAL NOT NULL, `lastSearchAt` INTEGER NOT NULL, `lastContentAt` INTEGER NOT NULL, `lastFailureAt` INTEGER NOT NULL, `lastSearchKey` TEXT NOT NULL, `lastContentKey` TEXT NOT NULL, PRIMARY KEY(`bookSourceUrl`), FOREIGN KEY(`bookSourceUrl`) REFERENCES `book_sources`(`bookSourceUrl`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "bookSourceUrl",
             "columnName": "bookSourceUrl",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "benchmarkHash",
-            "columnName": "benchmarkHash",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -2566,116 +2560,45 @@
             "notNull": true
           },
           {
-            "fieldPath": "sourceUpdateTime",
-            "columnName": "sourceUpdateTime",
+            "fieldPath": "searchScore",
+            "columnName": "searchScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentScore",
+            "columnName": "contentScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSearchAt",
+            "columnName": "lastSearchAt",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "status",
-            "columnName": "status",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "similarity",
-            "columnName": "similarity",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "jaccard",
-            "columnName": "jaccard",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "containment",
-            "columnName": "containment",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lengthRatio",
-            "columnName": "lengthRatio",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "candidateCleanLength",
-            "columnName": "candidateCleanLength",
+            "fieldPath": "lastContentAt",
+            "columnName": "lastContentAt",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "respondTime",
-            "columnName": "respondTime",
+            "fieldPath": "lastFailureAt",
+            "columnName": "lastFailureAt",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "matchedBookName",
-            "columnName": "matchedBookName",
+            "fieldPath": "lastSearchKey",
+            "columnName": "lastSearchKey",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "matchedAuthor",
-            "columnName": "matchedAuthor",
+            "fieldPath": "lastContentKey",
+            "columnName": "lastContentKey",
             "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "matchedChapterTitle",
-            "columnName": "matchedChapterTitle",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "contentPreview",
-            "columnName": "contentPreview",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "contentFingerprint",
-            "columnName": "contentFingerprint",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "detail",
-            "columnName": "detail",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "checkedAt",
-            "columnName": "checkedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "hasMultipleCandidates",
-            "columnName": "hasMultipleCandidates",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "evaluatedMinLengthRatio",
-            "columnName": "evaluatedMinLengthRatio",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "evaluatedMaxLengthRatio",
-            "columnName": "evaluatedMaxLengthRatio",
-            "affinity": "REAL",
-            "notNull": true
-          },
-          {
-            "fieldPath": "evaluatedMinSimilarity",
-            "columnName": "evaluatedMinSimilarity",
-            "affinity": "REAL",
             "notNull": true
           }
         ],
@@ -2685,26 +2608,6 @@
             "bookSourceUrl"
           ]
         },
-        "indices": [
-          {
-            "name": "index_source_similarity_filter_records_checkedAt",
-            "unique": false,
-            "columnNames": [
-              "checkedAt"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_source_similarity_filter_records_checkedAt` ON `${TABLE_NAME}` (`checkedAt`)"
-          },
-          {
-            "name": "index_source_similarity_filter_records_status",
-            "unique": false,
-            "columnNames": [
-              "status"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_source_similarity_filter_records_status` ON `${TABLE_NAME}` (`status`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "book_sources",
@@ -2728,7 +2631,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '932bc8ebc46318abeee336f520254195')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ba19d79d8a97ab1caf4eeb69532a1019')"
     ]
   }
 }
